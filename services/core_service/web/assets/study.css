@@ -161,6 +161,21 @@ summary::-webkit-details-marker {
 .lesson-column {
   min-width: 0;
 }
+#myPlan:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  border-radius: 18px;
+  background: var(--soft);
+}
+.planText { flex: 1 1 225px; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.planText small:first-child { display: flex; align-items: center; gap: 6px; color: var(--brand); font-weight: 650; }
+.planText .ico { width: 16px; height: 16px; flex-shrink: 0; }
+#myPlan button { color: var(--brand); background: var(--paper); font-size: 13px; }
+#lesson { scroll-margin-top: 95px; }
 .crumb {
   color: var(--sub);
   font-size: 14px;

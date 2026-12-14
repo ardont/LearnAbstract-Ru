@@ -33,7 +33,50 @@ const subIcon = {
   cs: 'monitor',
   biology: 'leaf',
 }
+const personalGoals = {
+  Футбол: ['Рассчитать длину диагонального паса', 'Теорема Пифагора', 1],
+  Музыка: ['Разобрать ритм любимой песни', 'Дроби', 0],
+  Видеоигры: ['Узнать шанс победы в игре с кубиком', 'Вероятность', 0],
+  Космос: ['Найти станцию на звёздной карте', 'Координаты', 0],
+  Кино: ['Вычислить долю отснятых сцен', 'Проценты'],
+  Общий: ['Научиться считать скидки', 'Проценты'],
+}
+function personalPlan() {
+  const box = $('myPlan')
+  const hobby = $('interest').value
+  const [goal, topic, index] = personalGoals[hobby] || personalGoals.Общий
+  const sample = session.profiles[profile]?.[2] === hobby && historyData.samples[index]
+  const last = historyData.items.find(d => d.result && d.interest === hobby)
+  const retry = last && !last.result.ok
+  const info = el('div', 'planText')
+  const label = el('small', '', profileName + ' · ' + $('grade').value + ' класс · ' +
+    (retry ? 'Повторить после ошибки' : last ? 'Следующая цель' : 'Моя цель'))
+  label.prepend(icon(hobbies[hobby] || 'shapes'))
+  info.append(label, el('strong', '', retry ? last.title : goal))
+  const bookTitle = session.shelf[profile]?.title
+  info.append(el('small', '', [retry ? 'Разбор последнего ответа' : topic, bookTitle].filter(Boolean).join(' · ')))
+  const action = btn(retry ? 'Разобрать' : sample ? 'Открыть пример' : 'Начать', () => {
+    if (busy) return
+    if (retry) {
+      openLesson(last)
+      $('lesson').querySelector('.quiz')?.scrollIntoView({block:'center'})
+    } else if (sample) {
+      $('subject').value = sample.subject
+      setSubject()
+      openLesson(sample, false)
+      $('lesson').scrollIntoView({block:'start'})
+    } else {
+      book = null
+      $('subject').value = subjectOf(topic)
+      setSubject()
+      askTopic(topic + '. Помоги мне ' + goal.toLowerCase() + '.')
+    }
+  }, 'arrow-right')
+  box.replaceChildren(info, action)
+  box.hidden = false
+}
 function showProgress() {
+  personalPlan()
   $('progress').textContent = historyData.total
     ? 'Верно ' + historyData.correct + ' из ' + historyData.total
     : 'Пока нет ответов'
@@ -53,7 +96,7 @@ function controls() {
     $(id).disabled = paused
   $('typing-indicator').hidden = !paused
   document
-    .querySelectorAll('#questions button,#quick button,#recent button')
+    .querySelectorAll('#questions button,#quick button,#recent button,#myPlan button')
     .forEach((n) => (n.disabled = paused))
 }
 function sidebar() {
@@ -434,6 +477,7 @@ async function initialize() {
     setSubject()
   }
   $('interest').onchange = $('grade').onchange = () => {
+    personalPlan()
     if (current) notify('Настройки применятся к следующему вопросу или повтору урока.')
   }
   $('personal').onclick = $('progress').onclick = showPersonal
