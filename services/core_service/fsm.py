@@ -155,6 +155,13 @@ async def verify_quiz_answer(
                 "message": "Квиз не найден в базе данных."
             }
 
+        options = quiz.options or []
+        if selected_option < 0 or selected_option >= len(options):
+            return {
+                "status": "invalid_option",
+                "is_correct": False
+            }
+
         is_correct = (selected_option == quiz.correct_option_index)
         quiz.user_answer = selected_option
         quiz.is_correct = is_correct

@@ -36,8 +36,15 @@ def _stem_simple(token: str) -> str:
     """Легковесный русский стеммер для базового усечения окончаний (когда нет pymorphy3)."""
     if len(token) <= 4:
         return token
-    # Срезаем типичные окончания падежей и спряжений
-    for suffix in ("ами", "ями", "ов", "ев", "ей", "ия", "ие", "ий", "ый", "ой", "ая", "ое", "ые", "ым", "ом", "ам", "ем", "ать", "ить", "ет", "ут", "ют", "ит", "ат", "ят"):
+    if token == "корень":
+        return "корн"
+    suffixes = (
+        "ами", "ями", "ого", "его", "ых", "их", "ов", "ев", "ей",
+        "ия", "ие", "ий", "ый", "ой", "ая", "ое", "ые", "ым", "ом",
+        "ам", "ем", "ать", "ить", "ет", "ут", "ют", "ит",
+        "ат", "ят", "а", "я", "ы", "и", "у", "ю", "е", "о", "ь",
+    )
+    for suffix in suffixes:
         if token.endswith(suffix) and len(token) - len(suffix) >= 3:
             return token[:-len(suffix)]
     return token
@@ -46,7 +53,7 @@ def _stem_simple(token: str) -> str:
 def _tokenize(text: str) -> List[str]:
     """
     Улучшенная русско-латинская токенизация:
-    1. Поиск слов длиной от 3 символов (кириллица, латиница, цифры).
+    1. Поиск русских и латинских слов, включая одиночные латинские переменные.
     2. Фильтрация русских стоп-слов.
     3. Лемматизация через pymorphy3 или эвристический стемминг.
     """
@@ -56,7 +63,11 @@ def _tokenize(text: str) -> List[str]:
     raw_words = re.findall(r'[a-zA-Zа-яёА-ЯЁ0-9]+', text.lower())
     tokens = []
     for w in raw_words:
-        if len(w) < 3 or w in RUSSIAN_STOP_WORDS:
+        is_latin_variable = len(w) == 1 and w.isascii() and w.isalpha()
+        if w in RUSSIAN_STOP_WORDS or (len(w) < 3 and not is_latin_variable):
+            continue
+        if is_latin_variable:
+            tokens.append(w)
             continue
         if _morph:
             try:
@@ -130,18 +141,19 @@ class RAGEngine:
         self._cache: Dict[str, Dict[str, Any]] = {}
 
     def has_subject(self, subject: str) -> bool:
-        """Проверяет, существует ли проиндексированный учебник по заданному предмету."""
-        idx_path = self.vector_dir / subject.lower() / "index.json"
-        return idx_path.exists()
+        """Проверяет наличие валидного непустого индекса по заданному предмету."""
+        clean_subj = subject.lower() if subject else "algebra"
+        index_data = self._load_index(clean_subj)
+        return bool(index_data and index_data["items"] and index_data["bm25"])
 
     def _load_index(self, subject: str) -> Optional[Dict[str, Any]]:
         clean_subj = subject.lower()
         idx_path = self.vector_dir / clean_subj / "index.json"
-        if not idx_path.exists():
+        if not idx_path.is_file():
             return None
 
         try:
-            mtime = idx_path.stat().st_mtime
+            mtime = idx_path.stat().st_mtime_ns
             if clean_subj in self._cache:
                 cached_data = self._cache[clean_subj]
                 if cached_data.get("mtime") == mtime:
@@ -150,51 +162,62 @@ class RAGEngine:
             with open(idx_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
 
+            default_source = clean_subj
             if isinstance(data, list):
-                items = data
+                raw_items = data
             elif isinstance(data, dict):
-                items = data.get("items", [])
-                if not items and "chunks" in data:
-                    items = [
-                        {
-                            "id": f"{clean_subj}_{i}",
-                            "text": c,
-                            "tokens": _tokenize(c),
-                            "source": data.get("source", clean_subj),
-                            "subject": clean_subj
-                        }
-                        for i, c in enumerate(data["chunks"])
-                    ]
+                default_source = data.get("source", clean_subj)
+                raw_items = data.get("items")
+                if not raw_items and isinstance(data.get("chunks"), list):
+                    raw_items = data["chunks"]
             else:
-                items = []
+                return None
 
-            # Подготавливаем токены и обучаем модель BM25
+            if not isinstance(raw_items, list) or not raw_items:
+                return None
+
+            items = []
             corpus_tokens = []
-            for item in items:
-                tokens = _tokenize(item.get("text", ""))
-                item["tokens"] = tokens
-                corpus_tokens.append(tokens)
+            for i, raw_item in enumerate(raw_items):
+                if isinstance(raw_item, str):
+                    raw_item = {"text": raw_item}
+                if not isinstance(raw_item, dict):
+                    continue
+                text = raw_item.get("text")
+                if not isinstance(text, str) or not text.strip():
+                    continue
 
-            bm25_model = BM25Okapi(corpus_tokens) if corpus_tokens else None
+                item = dict(raw_item)
+                item["id"] = item.get("id") or f"{clean_subj}_{i}"
+                item["source"] = item.get("source") or default_source
+                item["text"] = text
+                item["tokens"] = _tokenize(text)
+                items.append(item)
+                corpus_tokens.append(item["tokens"])
+
+            if not items:
+                return None
 
             cached_entry = {
                 "mtime": mtime,
                 "items": items,
                 "corpus_tokens": corpus_tokens,
-                "bm25": bm25_model
+                "bm25": BM25Okapi(corpus_tokens)
             }
             self._cache[clean_subj] = cached_entry
             return cached_entry
 
         except Exception as e:
+            self._cache.pop(clean_subj, None)
             logger.warning(f"Ошибка загрузки RAG-индекса для {clean_subj}: {e}")
             return None
 
-    def retrieve(self, query: str, subject: str, k: int = 3) -> List[str]:
-        """
-        Извлекает k наиболее релевантных фрагментов из учебника по предмету через BM25.
-        Если учебник не проиндексирован — возвращает пустой список без сбоев.
-        """
+    def retrieve_records(self, query: str, subject: str, k: int = 3) -> List[Dict[str, Any]]:
+        """Возвращает top-k фрагментов с метаданными и исходными оценками BM25."""
+        if k <= 0:
+            record_rag_query(hit=False)
+            return []
+
         clean_subj = subject.lower() if subject else "algebra"
         index_data = self._load_index(clean_subj)
 
@@ -209,32 +232,35 @@ class RAGEngine:
             return []
 
         items = index_data["items"]
-        corpus_tokens = index_data["corpus_tokens"]
         bm25: BM25Okapi = index_data["bm25"]
+        scores = bm25.get_scores(query_tokens, index_data["corpus_tokens"])
 
-        scores = bm25.get_scores(query_tokens, corpus_tokens)
-
-        # Ранжируем чанки с ненулевым сходством
-        scored_chunks = []
+        records = []
         for idx, score in enumerate(scores):
-            if score > 0:
-                text = items[idx].get("text", "")
-                # Дополнительный буст точного вхождения терминов запроса
-                exact_boost = 0.0
-                text_lower = text.lower()
-                for q_word in query.lower().split():
-                    if len(q_word) >= 4 and q_word in text_lower:
-                        exact_boost += 0.5
-                scored_chunks.append((score + exact_boost, text))
+            if score <= 0:
+                continue
+            item = items[idx]
+            records.append({
+                "text": item["text"],
+                "id": item["id"],
+                "source": item["source"],
+                "page_number": item.get("page_number"),
+                "score": float(score),
+            })
 
-        scored_chunks.sort(key=lambda x: x[0], reverse=True)
-        top_k = [item[1] for item in scored_chunks[:k]]
+        records.sort(key=lambda record: record["score"], reverse=True)
+        top_k = records[:k]
 
-        is_hit = len(top_k) > 0
-        record_rag_query(hit=is_hit)
+        record_rag_query(hit=bool(top_k))
         logger.info(f"RAG retrieve: subject={clean_subj}, k={k}, hits={len(top_k)}")
-
         return top_k
+
+    def retrieve(self, query: str, subject: str, k: int = 3) -> List[str]:
+        """
+        Извлекает k наиболее релевантных фрагментов из учебника по предмету через BM25.
+        Если учебник не проиндексирован — возвращает пустой список без сбоев.
+        """
+        return [record["text"] for record in self.retrieve_records(query, subject, k)]
 
 
 # Глобальный инстанс RAG

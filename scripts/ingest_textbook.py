@@ -20,26 +20,32 @@ from services.ml_service.rag_engine import _tokenize as tokenize
 
 def get_formula_spans(text: str) -> List[Tuple[int, int]]:
     """Находит диапазоны математических формул, которые нельзя разрывать."""
+    patterns = (
+        r'\$\$.*?\$\$',
+        r'\\begin\{[a-zA-Z0-9*]+\}.*?\\end\{[a-zA-Z0-9*]+\}',
+        r'\\\(.*?\\\)',
+        r'\\\[.*?\\\]',
+        r'(?<!\$)\$(?!\$).*?(?<!\$)\$(?!\$)',
+    )
     spans = []
-    # Блочные формулы $$ ... $$
-    for m in re.finditer(r'\$\$[^\$]+\$\$', text, re.DOTALL):
-        spans.append((m.start(), m.end()))
-    # Строчные формулы $ ... $
-    for m in re.finditer(r'\$[^\$]+\$', text):
-        spans.append((m.start(), m.end()))
-    # Окружения LaTeX \begin{...} ... \end{...}
-    for m in re.finditer(r'\\begin\{[a-zA-Z0-9*]+\}.*?\\end\{[a-zA-Z0-9*]+\}', text, re.DOTALL):
-        spans.append((m.start(), m.end()))
+    for pattern in patterns:
+        spans.extend((m.start(), m.end()) for m in re.finditer(pattern, text, re.DOTALL))
     return sorted(spans, key=lambda x: x[0])
 
 
 def split_text_into_chunks(text: str, chunk_size: int = 1000, chunk_overlap: int = 200) -> List[str]:
     """
     Разбивает текст на чанки по 1000 символов с overlap 200:
-    - Защита формул ($...$, $$...$$, \\begin{...}): формулы не режутся пополам.
-    - Защита слов: слова не режутся пополам.
+    - Защита формул ($...$, $$...$$, \\(...\\), \\[...\\], \\begin{...}).
+    - Защита слов и математических выражений на границах чанков.
     - Приоритет границ: \\n\\n (абзац) -> \\n (строка) -> [.!?] (предложение) -> пробел.
     """
+    if chunk_size <= 0:
+        raise ValueError("chunk_size должен быть положительным")
+    if chunk_overlap < 0:
+        raise ValueError("chunk_overlap не может быть отрицательным")
+    if chunk_overlap >= chunk_size:
+        raise ValueError("chunk_overlap должен быть меньше chunk_size")
     if not text or not text.strip():
         return []
 
@@ -50,12 +56,33 @@ def split_text_into_chunks(text: str, chunk_size: int = 1000, chunk_overlap: int
         return [clean_text]
 
     formula_spans = get_formula_spans(clean_text)
+    math_operators = {"=", "+", "-", "*", "/"}
 
     def is_inside_formula(pos: int) -> bool:
         return any(s < pos < e for s, e in formula_spans)
 
+    def is_inside_word(pos: int) -> bool:
+        return (
+            0 < pos < text_len
+            and clean_text[pos - 1].isalnum()
+            and clean_text[pos].isalnum()
+        )
+
+    def ends_with_operator(start: int, end: int) -> bool:
+        prefix = clean_text[start:end].rstrip()
+        return bool(prefix) and prefix[-1] in math_operators
+
+    def is_safe_boundary(start: int, pos: int) -> bool:
+        return (
+            start < pos <= text_len
+            and not is_inside_formula(pos)
+            and not is_inside_word(pos)
+            and not ends_with_operator(start, pos)
+        )
+
     chunks = []
     start = 0
+    boundary_patterns = (r'\n\n+', r'\n+', r'[\.\!\?]\s+', r'\s+')
 
     while start < text_len:
         if text_len - start <= chunk_size:
@@ -66,48 +93,57 @@ def split_text_into_chunks(text: str, chunk_size: int = 1000, chunk_overlap: int
 
         max_end = min(start + chunk_size, text_len)
         min_split = max(start + 1, max_end - (chunk_size - chunk_overlap))
-
         split_pos = -1
 
-        # 1. Приоритет: граница абзаца (\n\n)
-        for m in re.finditer(r'\n\n+', clean_text[min_split:max_end]):
-            pos = min_split + m.end()
-            if not is_inside_formula(pos):
-                split_pos = pos
+        for region_start in (min_split, start):
+            for pattern in boundary_patterns:
+                for m in re.finditer(pattern, clean_text[region_start:max_end]):
+                    pos = region_start + m.end()
+                    if is_safe_boundary(start, pos):
+                        split_pos = pos
+                if split_pos != -1:
+                    break
+            if split_pos != -1:
+                break
 
-        # 2. Вторичный приоритет: перевод строки (\n)
         if split_pos == -1:
-            for m in re.finditer(r'\n+', clean_text[min_split:max_end]):
-                pos = min_split + m.end()
-                if not is_inside_formula(pos):
-                    split_pos = pos
-
-        # 3. Третичный приоритет: граница предложения (. ! ?)
-        if split_pos == -1:
-            for m in re.finditer(r'[\.\!\?]\s+', clean_text[min_split:max_end]):
-                pos = min_split + m.end()
-                if not is_inside_formula(pos):
-                    split_pos = pos
-
-        # 4. Граница слова (пробельные символы)
-        if split_pos == -1:
-            for m in re.finditer(r'\s+', clean_text[min_split:max_end]):
-                pos = min_split + m.end()
-                if not is_inside_formula(pos):
-                    split_pos = pos
-
-        # Если граница внутри формулы, сдвигаем до начала или конца формулы
-        if split_pos == -1:
-            for s, e in formula_spans:
-                if s < max_end < e:
-                    if s > start:
-                        split_pos = s
-                    else:
-                        split_pos = e
+            split_pos = max_end
+            for formula_start, formula_end in formula_spans:
+                if formula_start < split_pos < formula_end:
+                    split_pos = formula_start if formula_start > start else formula_end
                     break
 
-        if split_pos == -1 or split_pos <= start:
+        if is_inside_word(split_pos):
+            word_start = split_pos
+            while word_start > start and clean_text[word_start - 1].isalnum():
+                word_start -= 1
+            if word_start > start:
+                split_pos = word_start
+            else:
+                while split_pos < text_len and clean_text[split_pos].isalnum():
+                    split_pos += 1
+
+        while split_pos > start and ends_with_operator(start, split_pos):
+            prefix = clean_text[start:split_pos].rstrip()
+            operator_pos = start + len(prefix) - 1
+            if operator_pos > start:
+                split_pos = operator_pos
+                continue
+
+            split_pos = -1
+            for m in re.finditer(r'\s+', clean_text[operator_pos + 1:]):
+                pos = operator_pos + 1 + m.end()
+                if is_safe_boundary(start, pos):
+                    split_pos = pos
+                    break
+            if split_pos == -1:
+                split_pos = text_len
+            break
+
+        if split_pos <= start:
             split_pos = max_end
+            while split_pos < text_len and is_inside_word(split_pos):
+                split_pos += 1
 
         chunk = clean_text[start:split_pos].strip()
         if chunk:
@@ -115,20 +151,25 @@ def split_text_into_chunks(text: str, chunk_size: int = 1000, chunk_overlap: int
 
         next_start = max(start + 1, split_pos - chunk_overlap)
 
-        # Не начинаем чанк внутри формулы
-        for s, e in formula_spans:
-            if s <= next_start < e:
-                if s > start and (split_pos - s) <= chunk_size:
-                    next_start = s
+        for formula_start, formula_end in formula_spans:
+            if formula_start < next_start < formula_end:
+                if formula_start >= start and split_pos - formula_start <= chunk_size:
+                    next_start = formula_start
                 else:
-                    next_start = e
+                    next_start = formula_end
+                break
 
-        # Не режем слово пополам при переходе на следующий чанк
-        if not is_inside_formula(next_start):
-            if next_start < text_len and clean_text[next_start].isalnum() and next_start > 0 and clean_text[next_start - 1].isalnum():
-                m = re.search(r'\s+', clean_text[next_start:split_pos])
-                if m and not is_inside_formula(next_start + m.end()):
-                    next_start = next_start + m.end()
+        if is_inside_word(next_start):
+            word_start = next_start
+            word_end = next_start
+            while word_start > start and clean_text[word_start - 1].isalnum():
+                word_start -= 1
+            while word_end < text_len and clean_text[word_end].isalnum():
+                word_end += 1
+            if word_start >= start and split_pos - word_start <= chunk_size:
+                next_start = word_start
+            else:
+                next_start = word_end
 
         while next_start < text_len and clean_text[next_start].isspace():
             next_start += 1
@@ -186,20 +227,9 @@ def ingest_textbook(pdf_path: str, subject: str = "algebra", vector_db_dir: str 
             all_chunks.append(chunk)
             chunk_counter += 1
 
-    # Если текста мало (например, скан), создаем информативный fallback-чанк
     if not all_chunks:
-        fallback_chunk = f"Материалы и задания учебного курса по предмету {subject}: {path.stem}."
-        chunk_id = f"{subject}_p1_c0"
-        items_list.append({
-            "id": chunk_id,
-            "text": fallback_chunk,
-            "tokens": tokenize(fallback_chunk),
-            "source": str(path.name),
-            "subject": subject,
-            "page_number": 1,
-            "char_count": len(fallback_chunk)
-        })
-        all_chunks.append(fallback_chunk)
+        print(f"⚠️ В PDF не найден текстовый слой, индекс не создан: {pdf_path}")
+        return 0
 
     index_data = {
         "subject": subject,

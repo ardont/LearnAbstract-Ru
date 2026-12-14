@@ -1444,15 +1444,15 @@ def render_student_portal() -> str:
                 sourceBadgeHtml = '<span class="badge badge-fallback">⚡ Каталог метафор (Fallback)</span>';
             }
 
-            // Бейдж RAG: зеленый если найден контекст, серый если не найден
+            // Бейдж RAG отражает использование контекста именно в ответе, а не только его наличие
             let ragBadgeHtml = '';
-            if (ragHits > 0) {
-                ragBadgeHtml = `<span class="badge badge-rag-active" title="Извлечено ${ragHits} фрагментов из учебника">🟢 📚 RAG: ${ragHits} чанка</span>`;
+            if (data.rag_used && ragHits > 0) {
+                ragBadgeHtml = `<span class="badge badge-rag-active" title="Ответ построен с использованием ${ragHits} фрагментов учебника">🟢 📚 RAG: ${ragHits} чанка</span>`;
             } else {
-                ragBadgeHtml = `<span class="badge badge-rag-idle" title="Контекст не найден в учебниках">⚪ 📚 RAG: не использован</span>`;
+                ragBadgeHtml = `<span class="badge badge-rag-idle" title="Ответ не построен по учебнику">⚪ 📚 RAG: не использован</span>`;
             }
 
-            // Аккордеон с цитатами из учебника
+            // Аккордеон с цитатами и фактическими источниками страниц PDF
             let ragDetailsHtml = '';
             if (data.rag_chunks && data.rag_chunks.length > 0) {
                 ragDetailsHtml = `
@@ -1461,7 +1461,7 @@ def render_student_portal() -> str:
                         <div class="rag-sources-body">
                             ${data.rag_chunks.map((c, i) => `
                                 <div class="rag-chunk-item">
-                                    <span class="rag-chunk-tag">Цитата #${i + 1} (${escapeHtml(data.rag_subject || 'Учебник')})</span>
+                                    <span class="rag-chunk-tag">Цитата #${i + 1} (${escapeHtml((data.rag_sources?.[i]?.source || data.rag_subject || 'Учебник') + (data.rag_sources?.[i]?.page_number ? `, стр. PDF ${data.rag_sources[i].page_number}` : ''))})</span>
                                     <p>${escapeHtml(c)}</p>
                                 </div>
                             `).join('')}
@@ -1529,11 +1529,11 @@ def render_student_portal() -> str:
                 const res = await resp.json();
                 feedback.style.display = 'block';
 
-                if (res.status === 'correct') {
+                if (res.status === 'ok' && res.is_correct === true) {
                     btnElement.classList.add('correct');
                     feedback.style.color = '#34d399';
                     feedback.innerHTML = '🎉 ' + (res.message || 'Отлично! Ответ абсолютно верен (+10 очков)!');
-                } else if (res.status === 'wrong') {
+                } else if (res.status === 'ok' && res.is_correct === false) {
                     btnElement.classList.add('wrong');
                     feedback.style.color = '#f87171';
                     feedback.innerHTML = '❌ ' + (res.message || 'Не совсем точно. Попробуй перечитать аналогию!');
