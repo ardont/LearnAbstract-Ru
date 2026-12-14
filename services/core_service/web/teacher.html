@@ -1,11 +1,13 @@
 <link rel="stylesheet" href="/ui/teacher.css">
 <main class="frame dashboard" aria-label="Панель Учителя">
 <div class="spread wrap"><div><div class="row"><h1 id="classTitle">Обзор класса</h1><span class="pill" id="group"></span></div><small id="timer" role="status">Обновляю данные…</small></div>
-<div class="row wrap filters"><select id="scope" aria-label="Группа"><option value="real">Ученики</option><option value="demo">Демопрофили</option></select>
+<div class="row wrap filters"><select id="scope" aria-label="Группа"><option value="real">Аккаунты учеников</option><option value="demo">Демопрофили</option></select>
 <select id="grade" aria-label="Класс"><option value="all">Все классы</option></select>
 <button class="icon" id="refresh" title="Обновить данные"><i data-icon="refresh-cw"></i></button><a id="export" href="/api/teacher/export_csv" download="students_progress.csv" class="button primary" title="Экспорт всех пользователей"><i data-icon="download"></i> Все данные CSV</a></div></div>
 <div id="notice" role="status" hidden></div>
 <section class="statistics" id="numbers"></section>
+<section class="card roster"><div class="spread wrap"><h2>Ученики</h2><div class="row wrap"><input id="filter" type="search" placeholder="Поиск по имени или ID" aria-label="Найти ученика"><button id="enroll" class="primary" hidden><i data-icon="plus"></i>Добавить ученика</button></div></div>
+<small id="rosterHint"></small><div id="students"></div></section>
 <div class="charts">
 <article class="card"><div class="spread wrap"><h3>Динамика запросов за неделю</h3><span class="pill" id="week"></span></div>
 <svg id="trend" viewBox="0 0 640 205" role="img" aria-label="Запросы по дням"></svg></article>
@@ -14,5 +16,20 @@
 <div id="matrix"></div></section>
 <div class="charts"><article class="card"><h3>Топ-5 тем по частоте запросов</h3><div id="popular"></div></article>
 <article class="card"><h3>Где нужна помощь</h3><div id="weak"></div><hr><h3>Усвоено хорошо</h3><div id="strong"></div></article></div>
-<section class="card"><div class="spread wrap"><h2>Ученики</h2><input id="filter" type="search" placeholder="Поиск по имени или ID" aria-label="Найти ученика"></div><div id="students"></div></section>
 <section class="card"><h3>Последние ответы</h3><div id="answers"></div></section></main>
+<dialog id="teacherMenu">
+<div class="spread"><h2>Кабинет учителя</h2><button class="icon close" aria-label="Закрыть"><i data-icon="x"></i></button></div>
+<p class="muted">Вход для просмотра всего класса. Ученические профили открываются отдельно.</p>
+<a class="button wide soft" href="/student">Перейти к урокам</a>
+<button id="endTeacher" class="button wide">Выйти из кабинета учителя</button>
+</dialog>
+<dialog id="addStudent">
+<div class="spread"><h2>Новый ученик</h2><button class="icon close" aria-label="Закрыть"><i data-icon="x"></i></button></div>
+<p class="muted">Ученик войдёт с этими данными и выберет предмет и увлечение. Используйте псевдоним без личных данных.</p>
+<form id="enrollForm" method="post" autocomplete="off">
+<label>Псевдоним<input name="login" required minlength="3" maxlength="30" placeholder="Например, orion_8" autocomplete="off"></label>
+<label>Класс<select id="initialGrade" name="grade"></select></label>
+<label>Пароль<input name="password" type="password" required minlength="8" maxlength="128" autocomplete="new-password" placeholder="От 8 символов"></label>
+<p id="enrollError" class="formError" role="alert"></p>
+<button class="primary wide">Создать аккаунт ученика</button>
+</form></dialog>

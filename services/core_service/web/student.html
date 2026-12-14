@@ -35,3 +35,21 @@
 <a class="button wide" href="/library#upload" onclick="document.getElementById('uploadProgressWrap').hidden=false"><i data-icon="upload"></i>Загрузить PDF</a><progress hidden id="uploadProgressWrap"></progress></dialog>
 <dialog id="personalView"><div class="spread"><h2>Мой прогресс</h2><button class="icon close" aria-label="Закрыть"><i data-icon="x"></i></button></div><div id="personalBody"></div></dialog>
 <button id="mobileAsk" class="primary"><i data-icon="message-circle"></i> Спросить</button>
+<dialog id="welcome" aria-labelledby="welcomeTitle">
+<form id="setup">
+<div class="spread"><span class="pill" id="stepLabel">Шаг 1 из 2</span><button type="button" class="icon close" aria-label="Закрыть"><i data-icon="x"></i></button></div>
+<h2 id="welcomeTitle">Настроим первый урок</h2>
+<div id="stepStudy">
+<p class="muted" id="greeting"></p>
+<label>В каком ты классе?<select id="startGrade"></select></label>
+<label>С чего начнём?<select id="startSubject"></select></label>
+<button type="button" id="nextStep" class="primary wide">Далее <i data-icon="arrow-right"></i></button>
+</div>
+<div id="stepInterest" hidden>
+<p class="muted">Выбери увлечение. Репетитор будет использовать знакомые тебе примеры.</p>
+<div id="hobbyChoices"></div>
+<p class="previewPlan" id="firstTopic" aria-live="polite"></p>
+<p id="setupError" role="alert" class="formError"></p>
+<div class="row wrap"><button type="button" id="backStep">Назад</button><button type="submit" class="primary" id="finishSetup">Сохранить и продолжить</button></div>
+</div>
+</form></dialog>

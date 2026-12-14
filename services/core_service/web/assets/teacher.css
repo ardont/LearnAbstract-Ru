@@ -193,6 +193,12 @@ td:first-child {
   font-size: 14px;
   margin: 12px 0;
 }
+#rosterHint { margin: 10px 0; }
+#students { max-height: 330px; }
+#students thead { position: sticky; top: 0; background: var(--paper); z-index: 1; }
+.roster .row { min-width: 0; max-width: 100%; }
+.roster > .spread > .row { width: min(450px, 100%); }
+#endTeacher { margin-top: 12px; }
 #filter {
   width: min(255px, 100%);
 }

@@ -41,10 +41,91 @@ const personalGoals = {
   Кино: ['Вычислить долю отснятых сцен', 'Проценты'],
   Общий: ['Научиться считать скидки', 'Проценты'],
 }
+function firstLesson(subject, hobby) {
+  const [goal, topic] = personalGoals[hobby] || personalGoals.Общий
+  if (subjectOf(topic) === subject) return [goal, topic]
+  const context = {
+    Футбол: 'на футбольном поле', Музыка: 'в музыке', Видеоигры: 'в играх',
+    Космос: 'в космосе', Кино: 'в кино', Общий: 'в жизни',
+  }[hobby]
+  const title = topics[subject][0]
+  return [title + ' · примеры ' + context, title]
+}
+function setupProfile() {
+  const grade = $('startGrade'), subject = $('startSubject')
+  grade.replaceChildren(...Array.from($('grade').options, o => new Option(o.text, o.value)))
+  grade.value = $('grade').value
+  subject.replaceChildren()
+  fill(subject, subjects)
+  subject.value = historyData.subject || $('subject').value
+  let hobby = historyData.hobby || 'Общий'
+  $('greeting').textContent = 'Привет, ' + profileName + '! Выбери класс и предмет, чтобы подобрать первую тему.'
+  function choose(key) {
+    hobby = key
+    for (const button of $('hobbyChoices').children) {
+      button.classList.toggle('selected', button.value === hobby)
+      button.setAttribute('aria-pressed', String(button.value === hobby))
+    }
+    $('firstTopic').textContent = grade.value + ' класс · ' + subjects[subject.value] + ' · ' +
+      firstLesson(subject.value, hobby)[0]
+  }
+  $('hobbyChoices').replaceChildren()
+  for (const [key, symbol] of Object.entries(hobbies)) {
+    const b = btn(key === 'Общий' ? 'Без увлечения' : key, () => choose(key), symbol)
+    b.value = key
+    $('hobbyChoices').append(b)
+  }
+  function step(second) {
+    $('stepStudy').hidden = second
+    $('stepInterest').hidden = !second
+    $('stepLabel').textContent = second ? 'Шаг 2 из 2' : 'Шаг 1 из 2'
+    $('welcomeTitle').textContent = second ? 'Что тебе интересно?' : 'Настроим первый урок'
+    choose(hobby)
+  }
+  step(false)
+  $('nextStep').onclick = () => step(true)
+  $('backStep').onclick = () => step(false)
+  $('setup').onsubmit = async (e) => {
+    e.preventDefault()
+    if ($('stepInterest').hidden) return step(true)
+    if ($('finishSetup').disabled) return
+    $('finishSetup').disabled = true
+    try {
+      const prefs = {grade: +grade.value, subject: subject.value, hobby}
+      await api('/api/cabinet/me/onboarding', prefs)
+      Object.assign(historyData, prefs, {onboarding: false})
+      $('grade').value = prefs.grade
+      $('interest').value = prefs.hobby
+      $('subject').value = prefs.subject
+      setSubject()
+      localStorage.setItem('la.roster', Date.now())
+      $('welcome').close()
+      personalPlan()
+      if (!current && !book) welcomeLesson()
+      notify('Профиль сохранён. Настройки можно изменить в кабинете.')
+    } catch (error) {
+      $('setupError').textContent = error.message
+    } finally {
+      $('finishSetup').disabled = false
+    }
+  }
+  $('welcome').showModal()
+}
+function welcomeLesson() {
+  const [goal, topic] = firstLesson($('subject').value, $('interest').value)
+  $('kind').textContent = subjects[$('subject').value]
+  $('lesson').replaceChildren(
+    el('small', 'purple', 'Первая тема для тебя'),
+    el('h2', '', topic),
+    el('p', 'muted', goal + '. Выбери этот урок или задай свой вопрос.'),
+    btn('Начать урок', () => askTopic(topic), 'arrow-right', 'primary'),
+    btn('Другая тема', () => $('picker').showModal(), 'plus'),
+  )
+}
 function personalPlan() {
   const box = $('myPlan')
   const hobby = $('interest').value
-  const [goal, topic, index] = personalGoals[hobby] || personalGoals.Общий
+  const [goal, topic, index] = profile === 'me' ? firstLesson($('subject').value, hobby) : personalGoals[hobby] || personalGoals.Общий
   const sample = session.profiles[profile]?.[2] === hobby && historyData.samples[index]
   const last = historyData.items.find(d => d.result && d.interest === hobby)
   const retry = last && !last.result.ok
@@ -69,7 +150,7 @@ function personalPlan() {
       book = null
       $('subject').value = subjectOf(topic)
       setSubject()
-      askTopic(topic + '. Помоги мне ' + goal.toLowerCase() + '.')
+      askTopic(topic + '. Моя цель — ' + goal.toLowerCase() + '.')
     }
   }, 'arrow-right')
   box.replaceChildren(info, action)
@@ -472,12 +553,20 @@ async function initialize() {
   )
   $('grade').value = historyData.grade || preset[1]
   $('interest').value = historyData.hobby || preset[2]
+  if (historyData.subject) $('subject').value = historyData.subject
+  if (profile === 'me') {
+    $('role').textContent = 'Настроить профиль'
+    $('role').onclick = setupProfile
+  }
   $('subject').onchange = () => {
     book = null
     setSubject()
+    personalPlan()
+    if (profile === 'me' && !current) welcomeLesson()
   }
   $('interest').onchange = $('grade').onchange = () => {
     personalPlan()
+    if (profile === 'me' && !current && !book) welcomeLesson()
     if (current) notify('Настройки применятся к следующему вопросу или повтору урока.')
   }
   $('personal').onclick = $('progress').onclick = showPersonal
@@ -561,7 +650,9 @@ async function initialize() {
     sidebar()
     showProgress()
   }
+  if (profile === 'me' && !current && !book) welcomeLesson()
   if (location.hash === '#settings') selectProfile()
+  else if (historyData.onboarding && !book && !current) setupProfile()
   history.replaceState(null, '', '/student')
 }
 initialize().catch((e) => {

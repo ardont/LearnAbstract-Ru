@@ -401,9 +401,16 @@ dialog label,
 #session {
   margin: 14px 0;
 }
-#authError {
+#authError, .formError {
   color: var(--amber);
 }
+#teacherLink { margin-bottom: 18px; }
+.loginCard { width: min(94%, 440px); margin: 8vh auto; }
+.loginCard label, .loginCard p { margin: 18px 0; }
+.loginCard h1 { font-size: 28px; margin-top: 12px; }
+.loginCard .button { margin-top: 12px; }
+#session { overflow-wrap: anywhere; }
+#session button { white-space: normal; }
 #demos {
   display: grid;
   grid-template-columns: 1fr 1fr;

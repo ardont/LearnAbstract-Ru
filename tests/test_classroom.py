@@ -61,6 +61,49 @@ def test_landing_pages(portal):
     )
 
 
+def test_teacher_signin_roster_and_onboarding(portal):
+    teacher = dict(login=main.TEACHER_USER, password=main.TEACHER_PASSWORD)
+    auth = "/api/cabinet/auth/"
+    roster = "/api/teacher/overview"
+    setup = "/api/cabinet/me/onboarding"
+    plan = dict(grade=6, hobby="Музыка", subject="physics")
+    assert portal.post(setup, json=plan).status_code == 401
+    assert portal.post(auth + "register", json=teacher).status_code == 409
+    wrong = {**teacher, "password": "wrong-password"}
+    assert portal.post(auth + "login", json=wrong).status_code == 401
+    pupil = register(portal, "ученик")
+    assert portal.get(roster).status_code == 401
+    assert portal.post("/api/teacher/students", json={**pupil, "grade": 9}).status_code == 401
+    assert portal.post(auth + "login", json=teacher).json()["role"] == "teacher"
+    assert [r["name"] for r in portal.get(roster).json()] == ["ученик"]
+    assert portal.get("/teacher").status_code == 200
+    assert portal.get("/api/teacher/export_csv").status_code == 200
+    assert portal.get("/api/cabinet").json()["login"] == pupil["login"]
+    created = dict(login="Ученик_2", password=secrets.token_urlsafe(16), grade=9)
+    assert portal.post("/api/teacher/students", json=created).status_code == 201
+    assert portal.post("/api/teacher/students", json=created).status_code == 409
+    rows = portal.get(roster).json()
+    assert [r["name"] for r in rows] == ["ученик", "ученик_2"]
+    assert rows[-1]["grade"] == 9 and rows[-1]["activity"] == []
+    student = TestClient(main.app)
+    assert student.post(auth + "login", json=created).status_code == 200
+    history = "/api/cabinet/me/history"
+    assert student.get(history).json()["onboarding"]
+    assert student.post(setup, json={**plan, "grade": 12}).status_code == 422
+    assert student.post(setup, json=plan).status_code == 200
+    student.post("/api/cabinet/logout")
+    student.post(auth + "login", json=created)
+    saved = student.get(history).json()
+    assert not saved["onboarding"] and all(saved[k] == v for k, v in plan.items())
+    assert portal.get(roster).json()[-1]["interest"] == "Музыка"
+    assert portal.get(history).json()["onboarding"]
+    old = portal.cookies.get("learn_teacher")
+    portal.post("/api/teacher/logout")
+    portal.cookies.set("learn_teacher", old)
+    assert portal.get(roster).status_code == 401
+    assert portal.get("/api/cabinet").json()["login"] == pupil["login"]
+
+
 def test_private_history_quiz_and_sessions(portal):
     assert lesson(portal).status_code == 401
     account = register(portal, "первый")

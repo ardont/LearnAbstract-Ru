@@ -108,11 +108,14 @@ function plot(events) {
   $('trend').innerHTML = svg
 }
 function studentList() {
-  const rows = visible.filter((u) => u.name.toLowerCase().includes($('filter').value.toLowerCase()))
-  if (!rows.length) return empty($('students'), 'Нет совпадений')
+  const search = $('filter').value.trim().toLowerCase()
+  const rows = visible.filter((u) => u.name.toLowerCase().includes(search) || String(u.id) === search)
+    .sort((a,b) => b.id - a.id)
+  if (!rows.length) return empty($('students'), search ? 'Нет совпадений. Проверьте поиск и фильтры.' : 'Список пока пуст.')
   const t = table('students', [
     'Ученик',
     'Класс',
+    'Увлечение',
     'Темы',
     'Задания',
     'Верно',
@@ -135,14 +138,15 @@ function studentList() {
       .join(', ')
     const issue = counts(tasks.filter((q) => !q[2]).map((q) => q[1]))[0]
     tr(t, [
-      u.name,
+      u.name + ' · ' + u.id,
       String(u.grade),
+      u.interest || 'Не выбрано',
       recent || '—',
       String(tasks.length),
       score(tasks),
       dots,
       issue?.[0] || '—',
-      {
+      u.web && !u.activity.length ? (u.interest ? 'До первого урока' : 'Настройка профиля') : {
         IDLE: 'Свободен',
         QUIZ_ACTIVE: 'В задании',
         GUEST_CHOICE: 'Выбор режима',
@@ -165,7 +169,10 @@ function paint() {
   $('notice').textContent = demo
     ? 'Демонстрационные профили. Графики отражают выполненные действия в ' +
       (preview ? 'этом браузере.' : 'деморежиме.')
-    : 'В этой группе пока нет учеников. Данные появятся после первого урока.'
+    : 'В этой группе пока нет учеников. Проверьте класс или добавьте ученика.'
+  $('rosterHint').textContent = $('scope').value === 'real'
+    ? 'Здесь видны все зарегистрированные ученики, даже без уроков. Демопрофили и MAX доступны в фильтре группы.'
+    : demo ? 'Каждая демосессия учитывается отдельно.' : 'Ученики из MAX и прежние записи.'
   const events = visible.flatMap((p) => p.activity),
     answers = visible.flatMap((p) => p.quizzes)
   const active = visible.filter((u) => u.quizzes.length).length
@@ -242,6 +249,11 @@ async function refresh() {
   $('refresh').disabled = true
   try {
     people = await api(preview ? '/api/cabinet/demo/overview' : '/api/teacher/overview')
+    if (!preview) {
+      const groups = [people.filter(p => p.web), people.filter(p => p.demo), people.filter(p => !p.demo && !p.web)]
+      const labels = ['Аккаунты учеников', 'Демопрофили', 'MAX и прежние записи']
+      groups.forEach((g, i) => { $('scope').options[i].textContent = labels[i] + ' · ' + g.length })
+    }
     last = new Date()
     $('timer').textContent = 'Обновлено в ' + last.toLocaleTimeString('ru-RU') + ' · каждые 30 с'
     paint()
@@ -259,14 +271,65 @@ async function dashboard() {
     $('scope').hidden = true
     $('export').hidden = true
     $('classTitle').textContent = 'Демокласс'
+  } else {
+    $('enroll').hidden = false
+    $('enroll').onclick = () => {
+      $('enrollForm').reset()
+      $('enrollError').textContent = ''
+      $('initialGrade').value = $('grade').value === 'all' ? 8 : $('grade').value
+      $('addStudent').showModal()
+    }
+    $('addStudent').onclose = () => $('enrollForm').reset()
+    $('endTeacher').onclick = async () => {
+      await api('/api/teacher/logout', {})
+      location.replace('/')
+    }
+    $('enrollForm').onsubmit = async (e) => {
+      e.preventDefault()
+      const form = e.currentTarget
+      const submit = form.querySelector('button')
+      if (submit.disabled) return
+      submit.disabled = true
+      $('enrollError').textContent = ''
+      try {
+        const payload = Object.fromEntries(new FormData(form))
+        payload.login = payload.login.trim()
+        const result = await api('/api/teacher/students', payload)
+        $('addStudent').close()
+        $('scope').value = 'real'
+        $('grade').value = 'all'
+        $('filter').value = ''
+        await refresh()
+        $('students').scrollTop = 0
+        notify('Аккаунт создан · ' + result.login)
+      } catch (error) {
+        $('enrollError').textContent = error.message
+      } finally {
+        submit.disabled = false
+      }
+    }
   }
-  for (let i = 1; i <= 11; i++) $('grade').add(new Option(i + ' класс', i))
+  for (let i = 1; i <= 11; i++) {
+    $('grade').add(new Option(i + ' класс', i))
+    $('initialGrade').add(new Option(i + ' класс', i))
+  }
   $('filter').oninput = studentList
   $('refresh').onclick = refresh
-  $('scope').onchange = $('grade').onchange = paint
+  $('scope').onchange = () => {
+    $('grade').value = 'all'
+    $('filter').value = ''
+    paint()
+  }
+  $('grade').onchange = paint
   await refresh()
+  const sync = () => { if (!document.hidden && !$('refresh').disabled) refresh() }
+  document.addEventListener('visibilitychange', sync)
+  window.addEventListener('focus', sync)
+  window.addEventListener('storage', (event) => {
+    if (event.key === 'la.roster') sync()
+  })
   setInterval(() => {
-    if (!document.hidden) refresh()
+    sync()
   }, 30000)
 }
 dashboard()

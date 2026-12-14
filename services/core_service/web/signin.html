@@ -1,0 +1,12 @@
+<main class="card loginCard">
+<span class="pill"><i data-icon="graduation-cap"></i> Для преподавателя</span>
+<h1>Кабинет учителя</h1>
+<p class="muted">Войдите, чтобы добавить учеников и посмотреть результаты класса. Профиль ученика сохранится.</p>
+<form id="teacherLogin" method="post">
+<label>Логин учителя<input name="login" required autocomplete="username" maxlength="30"></label>
+<label>Пароль<input name="password" type="password" required autocomplete="current-password" maxlength="128"></label>
+<p role="alert" class="formError" id="signinError"></p>
+<button class="primary wide">Войти в кабинет</button>
+</form>
+<a href="/student" class="button wide">Вернуться к урокам</a>
+</main>

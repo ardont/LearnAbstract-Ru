@@ -74,13 +74,17 @@ async function api(url, data, method) {
     r = await fetch(url, {
       method: method || (data ? 'POST' : 'GET'),
       cache: 'no-store',
-      headers: data ? { 'Content-Type': 'application/json' } : {},
+      headers: data ? { 'Content-Type': 'application/json', 'X-Portal': '1' } : { 'X-Portal': '1' },
       body: data ? JSON.stringify(data) : undefined,
     })
   } catch {
     throw Error('Нет соединения. Проверь сеть и повтори попытку.')
   }
   const obj = await r.json().catch(() => ({}))
+  if (r.status === 401 && page === 'teacher' && url.startsWith('/api/teacher/')) {
+    location.replace('/teacher')
+    throw Error('Войдите в кабинет учителя заново.')
+  }
   if (!r.ok)
     throw Error(
       typeof obj.detail === 'string'
@@ -116,8 +120,10 @@ function mountAccount() {
       el('span', '', profileName),
       icon('chevron-down'),
     )
-  if (page === 'teacher' && location.pathname === '/teacher')
+  if (page === 'teacher' && location.pathname === '/teacher') {
     $('profile').replaceChildren(icon('graduation-cap'), el('span', '', 'Учитель'))
+    $('profile').onclick = () => $('teacherMenu').showModal()
+  }
   $('auth').hidden = !!session.login
   if (session.login)
     $('session').append(
@@ -150,7 +156,20 @@ function mountAccount() {
     $('authError').textContent = ''
     f.querySelectorAll('button').forEach((b) => (b.disabled = true))
     try {
-      await api('/api/cabinet/auth/' + action, Object.fromEntries(new FormData(f)))
+      const payload = Object.fromEntries(new FormData(f))
+      payload.login = payload.login.trim()
+      const result = await api('/api/cabinet/auth/' + action, payload)
+      f.reset()
+      if (result.role === 'teacher') {
+        location.href = '/teacher'
+        return
+      }
+      if (action === 'register') {
+        localStorage.setItem('la.roster', Date.now())
+        localStorage.setItem('la.profile', 'me')
+        location.href = '/student'
+        return
+      }
       setProfile('me')
     } catch (err) {
       $('authError').textContent = err.message

@@ -24,12 +24,13 @@
 {{content}}
 <dialog id="account"><div class="spread"><h2>Профили</h2><button class="icon close" aria-label="Закрыть"><i data-icon="x"></i></button></div>
 <div id="session"></div>
-<form id="auth"><h3>Личный кабинет</h3><p class="muted">Уроки и книги сохраняются в твоём аккаунте. Выбери псевдоним без личных данных.</p>
+<a href="/teacher" id="teacherLink" class="button wide soft"><i data-icon="graduation-cap"></i>Кабинет учителя</a>
+<form id="auth" method="post"><h3>Вход в аккаунт</h3><p class="muted">Для входа укажи свой логин. Для регистрации ученика придумай псевдоним без личных данных.</p>
 <label>Псевдоним<input name="login" required minlength="3" maxlength="30" autocomplete="username" placeholder="Например, orion_8"></label>
 <label>Пароль<input required name="password" type="password" placeholder="От 8 символов" minlength="8" maxlength="128" autocomplete="current-password"></label>
 <p id="authError" role="alert"></p><div class="row"><button class="primary" value="login">Войти</button><button class="soft" value="register">Создать аккаунт</button></div></form>
 <hr><h3>Демопрофили</h3><div id="demos"></div>
-<a href="/teacher" class="button wide"><i data-icon="graduation-cap"></i>Войти как преподаватель</a></dialog>
+</dialog>
 <dialog id="confirm"><h2 id="confirmTitle"></h2><p id="confirmText"></p><form method="dialog" class="row"><button value="cancel">Отмена</button><button value="yes" class="danger">Удалить</button></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script>{{quiz}}</script>

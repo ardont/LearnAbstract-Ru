@@ -6,7 +6,6 @@ import json
 import os
 import re
 from pathlib import Path
-import secrets
 import shutil
 import signal
 import sys
@@ -18,7 +17,11 @@ from typing import Dict, Any, Optional, List
 from fastapi import FastAPI, Depends, HTTPException, status, Response, UploadFile, File, Form
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.security import HTTPBasic, HTTPBasicCredentials
+from fastapi import Request
+from fastapi.security import HTTPBasicCredentials
+from services.core_service.teacher_auth import (
+    TEACHER_USER, TEACHER_PASSWORD, check_basic_auth, security,
+)
 from pydantic import BaseModel
 from sqlalchemy import select, func
 from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
@@ -30,7 +33,7 @@ from services.core_service.student_ui import render_student_portal, page, WEB
 from services.core_service.db.database import (
     init_db, get_db_session, is_sqlite_fallback
 )
-from services.core_service.db.models import User, QuizSession, ExplanationLog
+from services.core_service.db.models import User, QuizSession, ExplanationLog, WebAccount
 from services.core_service.fsm import (
     get_or_create_user, set_consent, set_interest, set_user_state,
     register_quiz, verify_quiz_answer, reset_user, get_user_profile
@@ -59,14 +62,11 @@ def record_app_error(component: str, message: str):
     logger.warning(f"[{component}] {message}")
 
 
-TEACHER_USER = os.getenv("TEACHER_USER", "teacher")
-TEACHER_PASSWORD = os.getenv("TEACHER_PASSWORD") or secrets.token_urlsafe(32)
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 KAFKA_TOPIC_EVENTS = os.getenv("KAFKA_TOPIC_EVENTS", "education.events")
 ML_SERVICE_URL = os.getenv("ML_SERVICE_URL", "http://localhost:8002")
 CORE_CONSUMER_GROUP = "core_service_group"
 
-security = HTTPBasic()
 kafka_consumer: Optional[AIOKafkaConsumer] = None
 kafka_producer: Optional[AIOKafkaProducer] = None
 consumer_task: Optional[asyncio.Task] = None
@@ -205,18 +205,6 @@ async def core_kafka_worker():
             await kafka_consumer.stop()
         if kafka_producer:
             await kafka_producer.stop()
-
-
-def check_basic_auth(credentials: HTTPBasicCredentials = Depends(security)) -> str:
-    correct_user = secrets.compare_digest(credentials.username, TEACHER_USER)
-    correct_pass = secrets.compare_digest(credentials.password, TEACHER_PASSWORD)
-    if not (correct_user and correct_pass):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Неверный логин или пароль",
-            headers={"WWW-Authenticate": "Basic"},
-        )
-    return credentials.username
 
 
 @asynccontextmanager
@@ -836,13 +824,14 @@ async def export_teacher_csv(username: str = Depends(check_basic_auth)):
     writer.writerow([
         "ID Ученика (MAX)", "Интерес (Метафора)", "Класс", "Режим 152-ФЗ",
         "Текущее состояние", "Всего объяснений", "Пройдено квизов", "Верных ответов",
-        "Процент успеха", "Дата создания"
+        "Процент успеха", "Дата создания", "Псевдоним ученика"
     ])
 
     try:
         async with get_db_session() as session:
             users_res = await session.execute(select(User).order_by(User.id.asc()))
             users = users_res.scalars().all()
+            logins = dict((await session.execute(select(WebAccount.uid, WebAccount.login))).all())
 
             quizzes_res = await session.execute(select(QuizSession))
             all_quizzes = quizzes_res.scalars().all()
@@ -877,7 +866,8 @@ async def export_teacher_csv(username: str = Depends(check_basic_auth)):
                     total_q,
                     correct_q,
                     f"{pct}%",
-                    created_str
+                    created_str,
+                    csv_safe(logins.get(u.max_user_id, ""))
                 ])
     except Exception as e:
         record_app_error("csv_export", str(e))
@@ -894,7 +884,13 @@ async def export_teacher_csv(username: str = Depends(check_basic_auth)):
 
 # --- Дашборд Учителя /teacher ---
 @app.get("/teacher", response_class=HTMLResponse, tags=["Dashboard"])
-async def teacher_dashboard(username: str = Depends(check_basic_auth)):
+async def teacher_dashboard(request: Request, credentials: HTTPBasicCredentials | None = Depends(security)):
+    try:
+        await check_basic_auth(request, credentials)
+    except HTTPException:
+        if "text/html" not in request.headers.get("accept", ""):
+            raise
+        return HTMLResponse(page("signin"), status_code=401, headers={"Cache-Control": "no-store"})
     return HTMLResponse(page("teacher"), headers={"Cache-Control": "no-store"})
 
 

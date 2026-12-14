@@ -176,6 +176,14 @@ summary::-webkit-details-marker {
 .planText .ico { width: 16px; height: 16px; flex-shrink: 0; }
 #myPlan button { color: var(--brand); background: var(--paper); font-size: 13px; }
 #lesson { scroll-margin-top: 95px; }
+#welcomeTitle { margin-top: 18px; font-size: 24px; }
+#greeting { overflow-wrap: anywhere; }
+#nextStep { margin-top: 12px; }
+#hobbyChoices { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(150px,100%),1fr)); gap: 8px; }
+#hobbyChoices button { justify-content: flex-start; }
+#hobbyChoices button.selected { background: var(--soft); border-color: var(--brand); }
+.previewPlan { border-radius: 14px; padding: 14px; color: var(--brand); background: var(--soft); }
+#finishSetup { flex: 1 1 180px; }
 .crumb {
   color: var(--sub);
   font-size: 14px;

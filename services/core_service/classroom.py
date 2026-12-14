@@ -8,17 +8,19 @@ from datetime import timedelta
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from services import studio
 from services.core_service import books
+from services.core_service import teacher_auth
 from services.core_service.db.database import get_db_session
 from services.core_service.db.models import (
     ExplanationLog,
     QuizSession,
+    StudyPlan,
     User,
     WebAccount,
     WebLesson,
@@ -76,9 +78,50 @@ def cookie(request, response, name, value):
     )
 
 
+class Enrollment(Credentials):
+    grade: int = Field(ge=1, le=11)
+
+
+class Preferences(BaseModel):
+    grade: int = Field(ge=1, le=11)
+    hobby: studio.Hobby
+    subject: books.Subject
+
+
+async def new_student(db, login, password_hash, grade):
+    if login == teacher_auth.TEACHER_USER.lower():
+        raise HTTPException(409, "Это логин учителя. Выбери другой псевдоним.")
+    row = WebAccount(uid="web-" + uuid4().hex, login=login, password_hash=password_hash)
+    db.add(row)
+    db.add(User(max_user_id=row.uid, grade=grade, state="IDLE"))
+    try:
+        await db.flush()
+    except IntegrityError:
+        raise HTTPException(409, "Этот псевдоним уже занят.")
+    return row
+
+
+@router.post("/api/teacher/students", status_code=201)
+async def enroll(data: Enrollment, teacher: str = Depends(teacher_auth.check_basic_auth)):
+    salt = secrets.token_hex(16)
+    check = salt + "." + await asyncio.to_thread(password, data.password, salt)
+    async with get_db_session() as db:
+        row = await new_student(db, data.login.lower(), check, data.grade)
+        return {"login": row.login}
+
+
+@router.post("/api/teacher/logout")
+async def teacher_logout(request: Request, response: Response):
+    await teacher_auth.end_session(request, response)
+    response.delete_cookie(teacher_auth.COOKIE)
+    response.set_cookie("teacher_signed_out", "1", httponly=True, samesite="strict",
+                        secure=request.url.scheme == "https")
+    return {"ok": True}
+
+
 @router.post("/api/cabinet/auth/{action}")
 async def authenticate(
-    action: Literal["login", "register"],
+    action: Literal["login", "register", "teacher"],
     data: Credentials,
     request: Request,
     response: Response,
@@ -86,6 +129,11 @@ async def authenticate(
     if (await check_rate_limit("account:" + request.client.host, limit_rpm=12))[0]:
         raise HTTPException(429, "Слишком много попыток. Подожди минуту.")
     login = data.login.lower()
+    if action == "teacher" or (action == "login" and login == teacher_auth.TEACHER_USER.lower()):
+        if not teacher_auth.valid_teacher(data.login, data.password):
+            raise HTTPException(401, "Неверный логин или пароль учителя.")
+        await teacher_auth.start_session(request, response)
+        return {"role": "teacher"}
     async with get_db_session() as db:
         row = await db.scalar(select(WebAccount).where(WebAccount.login == login))
         salt = row.password_hash.split(".")[0] if row else secrets.token_hex(16)
@@ -93,9 +141,7 @@ async def authenticate(
         if action == "register":
             if row:
                 raise HTTPException(409, "Этот псевдоним уже занят.")
-            row = WebAccount(uid="web-" + uuid4().hex, login=login, password_hash=check)
-            db.add(row)
-            db.add(User(max_user_id=row.uid, grade=8, interest="Футбол", state="IDLE"))
+            row = await new_student(db, login, check, 8)
         elif not row or not secrets.compare_digest(row.password_hash, check):
             raise HTTPException(401, "Неверный псевдоним или пароль.")
         token = secrets.token_urlsafe(32)
@@ -105,8 +151,8 @@ async def authenticate(
             await db.commit()
         except IntegrityError:
             raise HTTPException(409, "Этот псевдоним уже занят.")
-        cookie(request, response, "learn_session", token)
-        return {"login": login}
+    cookie(request, response, "learn_session", token)
+    return {"login": login, "role": "student"}
 
 
 @router.post("/api/cabinet/logout")
@@ -207,6 +253,17 @@ async def manage(
     return await books.manage(await identity(request, profile), book, action)
 
 
+@router.post("/api/cabinet/me/onboarding")
+async def onboarding(data: Preferences, request: Request):
+    uid = await identity(request, "me")
+    async with get_db_session() as db:
+        user = await db.scalar(select(User).where(User.max_user_id == uid))
+        user.grade = data.grade
+        user.interest = data.hobby
+        await db.merge(StudyPlan(uid=uid, subject=data.subject))
+    return {"ok": True}
+
+
 @router.get("/api/cabinet/{profile}/history")
 async def history(profile: Demo, request: Request):
     from services.core_service.examples import examples
@@ -214,6 +271,7 @@ async def history(profile: Demo, request: Request):
     uid = await identity(request, profile)
     async with get_db_session() as db:
         user = await db.scalar(select(User).where(User.max_user_id == uid))
+        plan = await db.get(StudyPlan, uid) if profile == "me" else None
         lessons = (
             await db.scalars(
                 select(WebLesson)
@@ -235,6 +293,8 @@ async def history(profile: Demo, request: Request):
         return dict(
             grade=user.grade if user else None,
             hobby=user.interest if user else None,
+            subject=plan.subject if plan else None,
+            onboarding=profile == "me" and not plan and not lessons and not answered,
             active=user.current_quiz_id if user else None,
             total=len(answered),
             correct=sum(bool(q.is_correct) for q in answered),

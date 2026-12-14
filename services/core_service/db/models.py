@@ -23,6 +23,18 @@ class WebAccount(Base):
     expires = Column(DateTime)
 
 
+class TeacherSession(Base):
+    __tablename__ = "teacher_sessions"
+    token_hash = Column(String(64), primary_key=True)
+    expires = Column(DateTime, nullable=False)
+
+
+class StudyPlan(Base):
+    __tablename__ = "study_plans"
+    uid = Column(String(64), primary_key=True)
+    subject = Column(String(24), nullable=False)
+
+
 class WebLesson(Base):
     __tablename__ = "web_lessons"
     id = Column(Integer, primary_key=True)
