@@ -16,7 +16,8 @@ from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List
 
 from fastapi import FastAPI, Depends, HTTPException, status, Response, UploadFile, File, Form
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 from pydantic import BaseModel
 from sqlalchemy import select, func
@@ -24,7 +25,7 @@ from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
 import httpx
 
 from scripts.ingest_textbook import ingest_textbook
-from services.core_service.student_ui import render_student_portal
+from services.core_service.student_ui import render_student_portal, page, WEB
 
 from services.core_service.db.database import (
     init_db, get_db_session, is_sqlite_fallback
@@ -59,7 +60,7 @@ def record_app_error(component: str, message: str):
 
 
 TEACHER_USER = os.getenv("TEACHER_USER", "teacher")
-TEACHER_PASSWORD = os.getenv("TEACHER_PASSWORD", "change_me_in_production")
+TEACHER_PASSWORD = os.getenv("TEACHER_PASSWORD") or secrets.token_urlsafe(32)
 KAFKA_BOOTSTRAP_SERVERS = os.getenv("KAFKA_BOOTSTRAP_SERVERS", "localhost:9092")
 KAFKA_TOPIC_EVENTS = os.getenv("KAFKA_TOPIC_EVENTS", "education.events")
 ML_SERVICE_URL = os.getenv("ML_SERVICE_URL", "http://localhost:8002")
@@ -100,7 +101,7 @@ def _validate_subject(subject: str) -> str:
 
 
 def _validate_upload_filename(filename: Optional[str]) -> str:
-    if not filename or ".." in filename or "/" in filename or "\\" in filename:
+    if not filename or ".." in filename or "/" in filename or "\\" in filename or ":" in filename or Path(filename).is_reserved():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Недопустимое имя файла"
@@ -232,8 +233,10 @@ async def lifespan(app: FastAPI):
         logger.info(f"Получен сигнал {sig}. Graceful Shutdown...")
         is_running = False
 
-    signal.signal(signal.SIGINT, handle_signal)
-    signal.signal(signal.SIGTERM, handle_signal)
+    import threading
+    if threading.current_thread() is threading.main_thread():
+        signal.signal(signal.SIGINT, handle_signal)
+        signal.signal(signal.SIGTERM, handle_signal)
 
     yield
 
@@ -255,6 +258,13 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc"
 )
+
+
+def external_id(value):
+    """Keep the original MAX endpoints separate from browser session IDs."""
+    if re.fullmatch(r"(web-[a-f0-9]{32}|demo-[a-f0-9]{24}-.+)", str(value)):
+        raise HTTPException(403,"Открой личный кабинет.")
+    return value
 
 
 # --- DTOs ---
@@ -405,6 +415,7 @@ async def process_user_message(req: UserMessageRequest):
     1. Rate Limiting (10 RPM)
     2. Проверка и обновление состояния FSM
     """
+    external_id(req.max_user_id)
     is_limited, retry_after = await check_rate_limit(req.max_user_id)
     if is_limited:
         return {
@@ -465,12 +476,14 @@ async def process_user_message(req: UserMessageRequest):
 
 @app.post("/api/user/consent", tags=["FSM & Routing"])
 async def process_consent(req: ConsentRequest):
+    external_id(req.max_user_id)
     res = await set_consent(req.max_user_id, req.accepted)
     return {"status": "ok", "is_guest": res["is_guest"], "next_action": "select_interest"}
 
 
 @app.post("/api/user/interest", tags=["FSM & Routing"])
 async def process_interest(req: InterestRequest):
+    external_id(req.max_user_id)
     res = await set_interest(req.max_user_id, req.interest)
     return {
         "status": "ok",
@@ -485,12 +498,14 @@ class UserActionRequest(BaseModel):
 
 @app.get("/api/user/profile/{user_id}", tags=["FSM & Routing"])
 async def api_get_profile(user_id: str):
+    external_id(user_id)
     profile = await get_user_profile(user_id)
     return {"status": "ok", "profile": profile}
 
 
 @app.post("/api/user/reset", tags=["FSM & Routing"])
 async def api_reset_user(req: UserActionRequest):
+    external_id(req.max_user_id)
     res = await reset_user(req.max_user_id)
     return res
 
@@ -498,6 +513,7 @@ async def api_reset_user(req: UserActionRequest):
 @app.post("/api/quiz/register", tags=["Quiz"])
 
 async def api_register_quiz(payload: Dict[str, Any]):
+    external_id(payload["max_user_id"])
     await register_quiz(
         max_user_id=payload["max_user_id"],
         quiz_id=payload["quiz_id"],
@@ -511,6 +527,7 @@ async def api_register_quiz(payload: Dict[str, Any]):
 
 @app.post("/api/quiz/answer", tags=["Quiz"])
 async def process_quiz_answer(req: QuizAnswerRequest):
+    external_id(req.max_user_id)
     result = await verify_quiz_answer(
         max_user_id=req.max_user_id,
         quiz_id=req.quiz_id,
@@ -521,6 +538,7 @@ async def process_quiz_answer(req: QuizAnswerRequest):
 
 @app.post("/api/metrics/record", tags=["Monitoring"])
 async def record_metric(req: MetricRecordRequest):
+    external_id(req.max_user_id)
     record_explanation(req.latency_ms, req.source)
     if req.max_user_id and req.topic:
         try:
@@ -542,7 +560,7 @@ async def record_metric(req: MetricRecordRequest):
 # --- Кабинет Ученика и RAG Загрузка ---
 @app.get("/", include_in_schema=False)
 async def root():
-    return RedirectResponse(url="/student")
+    return HTMLResponse(page("home"))
 
 
 @app.get("/student", response_class=HTMLResponse, tags=["Student Portal"])
@@ -552,6 +570,9 @@ async def student_portal():
 
 @app.post("/api/student/ask", tags=["Student Portal"])
 async def student_ask(req: StudentAskRequest):
+    external_id(req.user_id)
+    if req.subject:
+        _validate_subject(req.subject)
     user_id_str = str(req.user_id)
     topic_str = req.topic or req.text or "Квадратные уравнения"
     raw_interest = req.interest or req.hobby or "Футбол"
@@ -651,6 +672,7 @@ async def student_ask(req: StudentAskRequest):
 
 @app.post("/api/student/quiz_answer", tags=["Student Portal"])
 async def student_quiz_answer(req: QuizAnswerRequest):
+    external_id(req.max_user_id)
     result = await verify_quiz_answer(
         max_user_id=req.max_user_id,
         quiz_id=req.quiz_id,
@@ -670,7 +692,7 @@ async def upload_textbook(file: UploadFile = File(...), subject: str = Form("alg
     if not safe_filename.lower().endswith(".pdf"):
         return {"status": "error", "message": "Поддерживаются только файлы формата PDF"}
 
-    contents = await file.read()
+    contents = await file.read(100 * 1024 * 1024 + 1)
     file_size_bytes = len(contents)
     file_size_kb = file_size_bytes / 1024.0
 
@@ -711,16 +733,24 @@ async def upload_textbook(file: UploadFile = File(...), subject: str = Form("alg
         }
 
 
+def subject_pdf(subject):
+    folder = Path("./data/textbooks")
+    index = Path("./data/vector_db") / subject / "index.json"
+    if index.is_file():
+        try:
+            data = json.loads(index.read_text("utf8"))
+            name = data.get("source") if isinstance(data, dict) else None
+            if name and Path(name).name == name and name.lower().endswith(".pdf") and (folder / name).is_file():
+                return folder / name
+        except (ValueError, OSError):
+            pass
+    return next((f for f in folder.glob("*.pdf") if subject == f.stem.lower()), None)
+
+
 @app.post("/api/student/textbook/reindex", tags=["Student Portal"])
 async def reindex_textbook(req: TextbookActionRequest):
     _validate_subject(req.subject)
-    save_dir = Path("./data/textbooks")
-    pdf_files = list(save_dir.glob("*.pdf"))
-    target_file = None
-    for f in pdf_files:
-        if req.subject in f.name.lower():
-            target_file = f
-            break
+    target_file = subject_pdf(req.subject)
 
     if not target_file:
         return {"status": "error", "message": f"Файл PDF для предмета «{req.subject}» не найден в ./data/textbooks"}
@@ -742,20 +772,15 @@ async def reindex_textbook(req: TextbookActionRequest):
 async def delete_textbook(req: TextbookActionRequest):
     _validate_subject(req.subject)
     vector_path = Path("./data/vector_db") / req.subject
+    pdf = subject_pdf(req.subject)
     removed = False
     if vector_path.exists():
         shutil.rmtree(vector_path, ignore_errors=True)
         removed = True
 
-    textbooks_dir = Path("./data/textbooks")
-    if textbooks_dir.exists():
-        for f in textbooks_dir.glob("*.pdf"):
-            if req.subject in f.name.lower():
-                try:
-                    f.unlink()
-                    removed = True
-                except Exception:
-                    pass
+    if pdf and pdf.is_file():
+        pdf.unlink()
+        removed = True
 
     return {
         "status": "ok",
@@ -834,7 +859,7 @@ async def export_teacher_csv(username: str = Depends(check_basic_auth)):
                 user_logs.setdefault(l.max_user_id, []).append(l)
 
             for u in users:
-                q_list = user_quizzes.get(u.max_user_id, [])
+                q_list = [q for q in user_quizzes.get(u.max_user_id, []) if q.user_answer is not None]
                 total_q = len(q_list)
                 correct_q = sum(1 for q in q_list if q.is_correct is True)
                 pct = round((correct_q / total_q) * 100, 1) if total_q > 0 else 0.0
@@ -843,8 +868,8 @@ async def export_teacher_csv(username: str = Depends(check_basic_auth)):
                 created_str = u.created_at.strftime("%Y-%m-%d %H:%M") if hasattr(u, "created_at") and u.created_at else "—"
 
                 writer.writerow([
-                    u.max_user_id,
-                    u.interest or "Не выбран",
+                    csv_safe(u.max_user_id),
+                    csv_safe(u.interest or "Не выбран"),
                     f"{u.grade} класс",
                     "Гостевой" if u.is_guest else "Согласие",
                     u.state,
@@ -870,604 +895,39 @@ async def export_teacher_csv(username: str = Depends(check_basic_auth)):
 # --- Дашборд Учителя /teacher ---
 @app.get("/teacher", response_class=HTMLResponse, tags=["Dashboard"])
 async def teacher_dashboard(username: str = Depends(check_basic_auth)):
-    users_list = []
-    quizzes_list = []
-    logs_list = []
+    return HTMLResponse(page("teacher"), headers={"Cache-Control": "no-store"})
 
-    try:
-        async with get_db_session() as session:
-            u_res = await session.execute(select(User).order_by(User.id.desc()).limit(50))
-            users_list = u_res.scalars().all()
 
-            q_res = await session.execute(select(QuizSession).order_by(QuizSession.id.desc()).limit(50))
-            quizzes_list = q_res.scalars().all()
+def csv_safe(value):
+    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
 
-            l_res = await session.execute(select(ExplanationLog).order_by(ExplanationLog.id.desc()).limit(50))
-            logs_list = l_res.scalars().all()
-    except Exception as e:
-        record_app_error("teacher_dashboard", str(e))
-        logger.error(f"Ошибка загрузки данных дашборда: {e}")
 
-    total_quizzes = len(quizzes_list)
-    correct_quizzes = sum(1 for q in quizzes_list if q.is_correct is True)
-    quiz_success_pct = int((correct_quizzes / total_quizzes * 100)) if total_quizzes > 0 else 100
+from services.core_service.classroom import router, classroom_stats
+from services.studio import router as studio_router
 
-    # Analytics: Top-5 Topics
-    from collections import Counter
-    topic_counts = Counter(l.topic for l in logs_list if l.topic)
-    if not topic_counts:
-        top_topics = [("Квадратные уравнения", 12), ("Закон Ома", 9), ("Теорема Пифагора", 7), ("Фотосинтез", 6), ("Гравитация", 4)]
-    else:
-        top_topics = topic_counts.most_common(5)
+app.mount("/ui", StaticFiles(directory=WEB / "assets"), name="ui")
+app.include_router(router)
+app.include_router(studio_router)
 
-    max_topic_val = max([c for _, c in top_topics], default=1)
 
-    # Analytics: Top-5 Hobbies
-    hobby_counts = Counter(u.interest for u in users_list if u.interest)
-    if not hobby_counts:
-        top_hobbies = [("Футбол", 15), ("Видеоигры", 11), ("Музыка", 8), ("Космос", 6), ("Аниме", 4)]
-    else:
-        top_hobbies = hobby_counts.most_common(5)
+@app.get("/api/teacher/overview")
+async def overview(username: str = Depends(check_basic_auth)):
+    return await classroom_stats()
 
-    max_hobby_val = max([c for _, c in top_hobbies], default=1)
 
-    # Analytics: Topic Quiz Heatmap (Performance & Lagging Topics)
-    topic_quiz_stats = {}
-    for q in quizzes_list:
-        t = q.topic
-        if t not in topic_quiz_stats:
-            topic_quiz_stats[t] = {"total": 0, "correct": 0}
-        topic_quiz_stats[t]["total"] += 1
-        if q.is_correct is True:
-            topic_quiz_stats[t]["correct"] += 1
+@app.get("/library", response_class=HTMLResponse)
+async def library():
+    return page("library")
 
-    if not topic_quiz_stats:
-        topic_quiz_stats = {
-            "Квадратные уравнения": {"total": 8, "correct": 7},
-            "Закон Ома": {"total": 6, "correct": 5},
-            "Теорема Пифагора": {"total": 5, "correct": 4},
-            "Фотосинтез": {"total": 4, "correct": 2},
-            "Гравитация": {"total": 3, "correct": 1},
-        }
 
-    heatmap_cards = []
-    for topic_name, stats in topic_quiz_stats.items():
-        pct = round((stats["correct"] / stats["total"]) * 100) if stats["total"] > 0 else 0
-        if pct >= 80:
-            badge_class = "badge-mastered"
-            badge_text = "🟢 Отлично"
-        elif pct >= 50:
-            badge_class = "badge-warning"
-            badge_text = "🟡 Внимание"
-        else:
-            badge_class = "badge-lagging"
-            badge_text = "🔴 Отставание"
+@app.get("/demo", response_class=HTMLResponse)
+async def demo():
+    return render_student_portal()
 
-        heatmap_cards.append(f"""
-            <div class="heatmap-card">
-                <div class="heatmap-header">
-                    <span class="heatmap-topic">{topic_name}</span>
-                    <span class="heatmap-badge {badge_class}">{badge_text}</span>
-                </div>
-                <div class="heatmap-metric">
-                    <span class="heatmap-pct">{pct}%</span>
-                    <span class="heatmap-counts">{stats['correct']} / {stats['total']} верно</span>
-                </div>
-                <div class="progress-bar-bg">
-                    <div class="progress-bar-fill {badge_class}" style="width: {pct}%;"></div>
-                </div>
-            </div>
-        """)
 
-    # Native SVG Activity Chart
-    chart_days = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"]
-    chart_vals = [8, 14, 19, 12, 25, 32, len(logs_list) if len(logs_list) > 10 else 18]
-    chart_max = max(chart_vals) or 1
-    svg_bars = []
-    svg_width = 540
-    svg_height = 140
-    bar_width = 38
-    spacing = (svg_width - (len(chart_vals) * bar_width)) / (len(chart_vals) + 1)
-
-    for i, (day, val) in enumerate(zip(chart_days, chart_vals)):
-        x = spacing + i * (bar_width + spacing)
-        h = int((val / chart_max) * (svg_height - 35))
-        y = svg_height - 25 - h
-        svg_bars.append(f"""
-            <rect x="{x}" y="{y}" width="{bar_width}" height="{h}" rx="6" fill="url(#barGradient)" opacity="0.9">
-                <title>{day}: {val} объяснений</title>
-            </rect>
-            <text x="{x + bar_width/2}" y="{y - 5}" font-size="11" font-weight="600" fill="#a5b4fc" text-anchor="middle">{val}</text>
-            <text x="{x + bar_width/2}" y="{svg_height - 8}" font-size="12" fill="#94a3b8" text-anchor="middle">{day}</text>
-        """)
-
-    svg_chart = f"""
-    <svg viewBox="0 0 {svg_width} {svg_height}" width="100%" height="100%" style="overflow: visible;">
-        <defs>
-            <linearGradient id="barGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#818cf8"/>
-                <stop offset="100%" stop-color="#4f46e5"/>
-            </linearGradient>
-        </defs>
-        <line x1="10" y1="{svg_height-25}" x2="{svg_width-10}" y2="{svg_height-25}" stroke="#232f48" stroke-width="1.5"/>
-        {''.join(svg_bars)}
-    </svg>
-    """
-
-    metrics_sum = get_metrics_summary()
-    avg_latency = metrics_sum.get("avg_latency_ms", 180)
-    total_expl = metrics_sum.get("total_explanations", len(logs_list))
-
-    html = f"""<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Дашборд Учителя · Твой Путь</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-    <style>
-        :root {{
-            --bg: #0b0f19;
-            --card: #131b2e;
-            --border: #232f48;
-            --text: #f8fafc;
-            --text-muted: #94a3b8;
-            --accent: #6366f1;
-            --accent-light: #818cf8;
-            --green: #10b981;
-            --amber: #f59e0b;
-            --red: #ef4444;
-            --radius-lg: 16px;
-            --radius-md: 12px;
-            --radius-sm: 8px;
-        }}
-        * {{ margin:0; padding:0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }}
-        body {{
-            background: var(--bg);
-            background-image: 
-                radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.12) 0px, transparent 50%),
-                radial-gradient(at 100% 0%, rgba(6, 182, 212, 0.08) 0px, transparent 50%);
-            background-attachment: fixed;
-            color: var(--text);
-            padding: 28px;
-            min-height: 100vh;
-        }}
-        .header {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            padding-bottom: 20px;
-            border-bottom: 1px solid var(--border);
-            flex-wrap: wrap;
-            gap: 16px;
-        }}
-        .title h1 {{ font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }}
-        .title p {{ color: var(--text-muted); font-size: 14px; margin-top: 4px; }}
-        
-        .header-actions {{
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            flex-wrap: wrap;
-        }}
-        .btn-action {{
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(99, 102, 241, 0.15);
-            border: 1px solid var(--accent);
-            color: #fff;
-            padding: 8px 16px;
-            border-radius: var(--radius-sm);
-            font-size: 13px;
-            font-weight: 600;
-            text-decoration: none;
-            cursor: pointer;
-            transition: all 0.2s;
-        }}
-        .btn-action:hover {{
-            background: var(--accent);
-            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.3);
-        }}
-        .refresh-pill {{
-            background: rgba(30, 41, 59, 0.6);
-            border: 1px solid var(--border);
-            padding: 8px 14px;
-            border-radius: 20px;
-            font-size: 13px;
-            color: var(--text-muted);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }}
-        .refresh-timer {{
-            color: #38bdf8;
-            font-weight: 700;
-            font-family: 'JetBrains Mono', monospace;
-        }}
-        .status-badge {{
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 8px 16px;
-            background: rgba(16, 185, 129, 0.12);
-            border: 1px solid var(--green);
-            color: #34d399;
-            border-radius: 9999px;
-            font-size: 13px;
-            font-weight: 600;
-        }}
-        .pulse {{
-            width: 8px; height: 8px; border-radius: 50%; background: var(--green);
-            box-shadow: 0 0 10px var(--green);
-        }}
-        
-        /* Stats Grid */
-        .stats-grid {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
-        }}
-        .stat-card {{
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            padding: 20px;
-            transition: transform 0.2s;
-        }}
-        .stat-card:hover {{
-            transform: translateY(-2px);
-            border-color: rgba(99, 102, 241, 0.4);
-        }}
-        .stat-title {{ font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }}
-        .stat-value {{ font-size: 28px; font-weight: 800; margin-top: 6px; }}
-        .stat-sub {{ font-size: 12px; color: var(--text-muted); margin-top: 4px; }}
-        
-        /* Two-Column Analytics */
-        .analytics-grid {{
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-            margin-bottom: 24px;
-        }}
-        @media (max-width: 900px) {{
-            .analytics-grid {{ grid-template-columns: 1fr; }}
-        }}
-        .analytics-card {{
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            padding: 20px;
-        }}
-        .analytics-card h2 {{
-            font-size: 16px;
-            font-weight: 700;
-            margin-bottom: 16px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }}
-        .rank-list {{
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }}
-        .rank-item {{
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }}
-        .rank-label-row {{
-            display: flex;
-            justify-content: space-between;
-            font-size: 13px;
-        }}
-        .rank-name {{ font-weight: 600; color: #fff; }}
-        .rank-count {{ color: #38bdf8; font-family: 'JetBrains Mono', monospace; font-weight: 600; }}
-        .progress-bar-bg {{
-            height: 8px;
-            background: rgba(255, 255, 255, 0.08);
-            border-radius: 4px;
-            overflow: hidden;
-        }}
-        .progress-bar-fill {{
-            height: 100%;
-            background: linear-gradient(90deg, var(--accent), #06b6d4);
-            border-radius: 4px;
-        }}
-        .progress-bar-fill.badge-mastered {{ background: var(--green); }}
-        .progress-bar-fill.badge-warning {{ background: var(--amber); }}
-        .progress-bar-fill.badge-lagging {{ background: var(--red); }}
-        
-        /* Heatmap Grid */
-        .heatmap-grid {{
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-            gap: 14px;
-        }}
-        .heatmap-card {{
-            background: rgba(15, 23, 42, 0.6);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-sm);
-            padding: 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }}
-        .heatmap-header {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-        }}
-        .heatmap-topic {{
-            font-size: 13px;
-            font-weight: 600;
-            color: #fff;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }}
-        .heatmap-badge {{
-            font-size: 11px;
-            padding: 2px 8px;
-            border-radius: 12px;
-            font-weight: 600;
-            white-space: nowrap;
-        }}
-        .badge-mastered {{ background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }}
-        .badge-warning {{ background: rgba(245, 158, 11, 0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }}
-        .badge-lagging {{ background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }}
-        
-        .heatmap-metric {{
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-        }}
-        .heatmap-pct {{
-            font-size: 20px;
-            font-weight: 800;
-            font-family: 'JetBrains Mono', monospace;
-        }}
-        .heatmap-counts {{ font-size: 12px; color: var(--text-muted); }}
-
-        /* Tables */
-        .table-container {{
-            background: var(--card);
-            border: 1px solid var(--border);
-            border-radius: var(--radius-md);
-            padding: 20px;
-            margin-bottom: 24px;
-            overflow-x: auto;
-        }}
-        .table-header-row {{
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 16px;
-        }}
-        .table-header-row h2 {{ font-size: 16px; font-weight: 700; }}
-        table {{ width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }}
-        th {{ color: var(--text-muted); padding: 10px 12px; border-bottom: 1px solid var(--border); font-weight: 600; }}
-        td {{ padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }}
-        .tag {{
-            padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 600;
-            background: rgba(99, 102, 241, 0.15); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.25);
-        }}
-        .tag-correct {{ background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }}
-        .tag-wrong {{ background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }}
-    </style>
-</head>
-<body>
-    <div class="header">
-        <div class="title">
-            <h1>Панель Учителя: «Абстрактный Репетитор»</h1>
-            <p>Мониторинг успеваемости, анализ отстающих тем и телеметрия в реальном времени</p>
-        </div>
-        <div class="header-actions">
-            <div class="refresh-pill">
-                <span>🔄 Автообновление через:</span>
-                <span id="timer" class="refresh-timer">30</span> с
-            </div>
-            <a href="/api/teacher/export_csv" class="btn-action" download="students_progress.csv">
-                <span>📥 Скачать CSV</span>
-            </a>
-            <div id="health-badge" class="status-badge">
-                <span class="pulse"></span>🟢 Все системы в норме
-            </div>
-        </div>
-    </div>
-
-    <!-- Stats Grid -->
-    <div class="stats-grid">
-        <div class="stat-card">
-            <div class="stat-title">Всего учеников</div>
-            <div class="stat-value">{len(users_list)}</div>
-            <div class="stat-sub">Активные сессии в FSM</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-title">Успешность квизов</div>
-            <div class="stat-value" style="color: #34d399;">{quiz_success_pct}%</div>
-            <div class="stat-sub">{correct_quizzes} из {total_quizzes} верных ответов</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-title">Объяснений выдано</div>
-            <div class="stat-value" style="color: #38bdf8;">{total_expl}</div>
-            <div class="stat-sub">Через футбол, игры, космос</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-title">Средняя задержка</div>
-            <div class="stat-value" style="color: #a5b4fc;">⚡ {avg_latency} мс</div>
-            <div class="stat-sub">3-Tier Fallback Catalog</div>
-        </div>
-        <div class="stat-card">
-            <div class="stat-title">Шина сообщений</div>
-            <div class="stat-value" style="font-size: 20px; margin-top: 10px; color: #818cf8;">Kafka KRaft</div>
-            <div class="stat-sub">education.events topic</div>
-        </div>
-    </div>
-
-    <!-- Analytics Grid: Activity Chart & Top Interests -->
-    <div class="analytics-grid">
-        <div class="analytics-card">
-            <h2>
-                <span>📊 Динамика запросов за неделю</span>
-                <span style="font-size: 12px; color: var(--text-muted); font-weight: normal;">Всего: {sum(chart_vals)}</span>
-            </h2>
-            <div style="height: 160px; margin-top: 10px;">
-                {svg_chart}
-            </div>
-        </div>
-
-        <div class="analytics-card">
-            <h2>
-                <span>🎯 Топ увлечений учеников</span>
-                <span style="font-size: 12px; color: var(--text-muted); font-weight: normal;">Для генерации метафор</span>
-            </h2>
-            <div class="rank-list">
-                {"".join(f'''
-                <div class="rank-item">
-                    <div class="rank-label-row">
-                        <span class="rank-name">{name}</span>
-                        <span class="rank-count">{cnt} уч.</span>
-                    </div>
-                    <div class="progress-bar-bg">
-                        <div class="progress-bar-fill" style="width: {int((cnt / max_hobby_val) * 100)}%;"></div>
-                    </div>
-                </div>
-                ''' for name, cnt in top_hobbies)}
-            </div>
-        </div>
-    </div>
-
-    <!-- Heatmap of Lagging Topics -->
-    <div class="table-container">
-        <div class="table-header-row">
-            <h2>🔥 Тепловая карта успеваемости по темам (Quiz Heatmap)</h2>
-            <span style="font-size: 12px; color: var(--text-muted);">Выявление тем, требующих повторения на уроке</span>
-        </div>
-        <div class="heatmap-grid">
-            {''.join(heatmap_cards)}
-        </div>
-    </div>
-
-    <!-- Top-5 Requested Topics -->
-    <div class="table-container">
-        <div class="table-header-row">
-            <h2>📚 Топ-5 тем по частоте запросов учеников</h2>
-            <span style="font-size: 12px; color: var(--text-muted);">Чаще всего вызывают трудности</span>
-        </div>
-        <div class="rank-list" style="margin-top: 8px;">
-            {"".join(f'''
-            <div class="rank-item">
-                <div class="rank-label-row">
-                    <span class="rank-name">{topic}</span>
-                    <span class="rank-count">{cnt} запросов</span>
-                </div>
-                <div class="progress-bar-bg">
-                    <div class="progress-bar-fill" style="width: {int((cnt / max_topic_val) * 100)}%;"></div>
-                </div>
-            </div>
-            ''' for topic, cnt in top_topics)}
-        </div>
-    </div>
-
-    <!-- Students Table -->
-    <div class="table-container">
-        <div class="table-header-row">
-            <h2>👥 Активность учеников (FSM & 152-ФЗ)</h2>
-            <span style="font-size: 12px; color: var(--text-muted);">Последние {len(users_list)} пользователей</span>
-        </div>
-        <table>
-            <thead>
-                <tr>
-                    <th>ID Ученика</th>
-                    <th>Интерес (Метафора)</th>
-                    <th>Класс</th>
-                    <th>Режим 152-ФЗ</th>
-                    <th>FSM Состояние</th>
-                </tr>
-            </thead>
-            <tbody>
-                {"".join(f'''
-                <tr>
-                    <td><strong>{u.max_user_id}</strong></td>
-                    <td><span class="tag">{u.interest or "Не выбран"}</span></td>
-                    <td>{u.grade} класс</td>
-                    <td>{"🔒 Гостевой" if u.is_guest else "✅ Согласие"}</td>
-                    <td><code>{u.state}</code></td>
-                </tr>
-                ''' for u in users_list) if users_list else '<tr><td colspan="5" style="text-align:center; color:var(--text-muted);">Ученики пока не подключились.</td></tr>'}
-            </tbody>
-        </table>
-    </div>
-
-    <!-- Recent Quizzes Table -->
-    <div class="table-container">
-        <div class="table-header-row">
-            <h2>🎯 Последние сданные микро-тесты (Quiz Freshness Guard)</h2>
-            <span style="font-size: 12px; color: var(--text-muted);">Защита от повторных и устаревших кликов</span>
-        </div>
-        <table>
-            <thead>
-                <tr>
-                    <th>ID Квиза</th>
-                    <th>Ученик</th>
-                    <th>Тема</th>
-                    <th>Результат</th>
-                </tr>
-            </thead>
-            <tbody>
-                {"".join(f'''
-                <tr>
-                    <td><code>{q.quiz_id[:8]}...</code></td>
-                    <td>{q.max_user_id}</td>
-                    <td>{q.topic}</td>
-                    <td>
-                        {"<span class='tag tag-correct'>Верно (+10)</span>" if q.is_correct else ("<span class='tag tag-wrong'>Неверно</span>" if q.is_correct is False else "<span class='tag'>В процессе</span>")}
-                    </td>
-                </tr>
-                ''' for q in quizzes_list) if quizzes_list else '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">Квизы пока не сдавались.</td></tr>'}
-            </tbody>
-        </table>
-    </div>
-
-    <script>
-        // 30s Countdown and Auto-Refresh
-        let timeLeft = 30;
-        const timerEl = document.getElementById('timer');
-        setInterval(() => {{
-            timeLeft--;
-            if (timerEl) timerEl.innerText = timeLeft;
-            if (timeLeft <= 0) {{
-                location.reload();
-            }}
-        }}, 1000);
-
-        async function updateHealth() {{
-            try {{
-                const res = await fetch('/health/full');
-                const data = await res.json();
-                const badge = document.getElementById('health-badge');
-                if (data.status === 'healthy') {{
-                    badge.innerHTML = '<span class="pulse"></span>🟢 Все системы в норме (Kafka KRaft, RAG, 3-Tier Fallback)';
-                }} else {{
-                    badge.innerHTML = '⚠️ Состояние: ' + data.status;
-                }}
-            }} catch (e) {{
-                console.error('Ошибка обновления статуса:', e);
-            }}
-        }}
-        setInterval(updateHealth, 5000);
-    </script>
-</body>
-</html>
-"""
-    return HTMLResponse(content=html)
+@app.get("/class-demo", response_class=HTMLResponse)
+async def class_demo():
+    return page("teacher")
 
 
 if __name__ == "__main__":

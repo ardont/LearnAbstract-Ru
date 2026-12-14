@@ -14,10 +14,8 @@ from uuid import uuid4
 
 import httpx
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
@@ -25,15 +23,23 @@ from services.ml_service import llm_client as cloud
 from services.ml_service.guardrails import OutputGuardrails, check_guardrails
 from services.ml_service.structural_bridge import create_structural_bridge
 
-app = FastAPI(docs_url=None, redoc_url=None)
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-)
+router = APIRouter()
+
+
+def __getattr__(name):
+    # Keep the original uvicorn services.studio:app entry point.
+    if name == "app":
+        from services.core_service.main import app
+
+        return app
+    raise AttributeError(name)
+
+
 DB = Path(os.getenv("STUDIO_DB", ROOT / "studio.db"))
 index = ROOT / "data/studio.json"
 PAGES = json.loads(index.read_text("utf8")) if index.exists() else {}
 calls = deque()
-Hobby = Literal["Футбол", "Музыка", "Космос", "Видеоигры"]
+Hobby = Literal["Футбол", "Музыка", "Космос", "Видеоигры", "Кино", "Общий"]
 PROFILES = {
     "leo": (
         "Лёва",
@@ -171,7 +177,7 @@ def retrieve(q):
     ]
     mapping = matches[0]["mapping"] if matches else ""
     if not mapping and key:
-        unit = UNITS[q.hobby]
+        unit = UNITS.get(q.hobby, "кинолента" if q.hobby == "Кино" else "шкала")
         mapping = {
             "quadratic_trajectory": "В графике y = x(6 − x) два пересечения с горизонтальной осью. У реального процесса может быть другая форма.",
             "pythagorean_distance": "На схеме две перпендикулярные оси дают катеты, прямой отрезок между точками — гипотенузу.",
@@ -188,7 +194,7 @@ def retrieve(q):
             for hit in cloud.rag_engine.retrieve_records(title, "algebra", k=1):
                 academic.append(
                     dict(
-                        title=f"{hit['source']} · стр. {hit['page_number']}",
+                        title=f"{hit['source']} · стр. {hit['page_number'] or 'не указана'}",
                         text=hit["text"][:650],
                     )
                 )
@@ -261,30 +267,19 @@ async def generate(q, context=None):
         return None, "Некорректный формат ответа"
 
 
-@app.middleware("http")
-async def local_only(request: Request, call_next):
-    if (
-        request.method == "POST"
-        and request.headers.get("content-type", "").split(";")[0] != "application/json"
-    ):
-        from fastapi.responses import Response
-
-        return Response(status_code=415)
-    return await call_next(request)
-
-
-@app.get("/")
-def home():
-    return FileResponse(ROOT / "services/studio.html")
-
-
-@app.get("/profiles")
+@router.get("/profiles")
 def profiles():
     return {"people": PROFILES, "topics": [v[1] for v in LESSONS.values()]}
 
 
-@app.post("/lesson")
+@router.post("/lesson")
 async def lesson(q: Ask):
+    return await build_lesson(q)
+
+
+async def build_lesson(
+    q, *, learner=None, previous_result=None, sources=(), subject=None, parent=None
+):
     started = time.monotonic()
     if (
         not q.text.strip()
@@ -293,6 +288,8 @@ async def lesson(q: Ask):
     ):
         raise HTTPException(422, "Переформулируй вопрос без личных данных.")
     key, mapping, academic, hobby = retrieve(q)
+    if sources:
+        academic = list(sources) + [entry for entry in academic if entry.get("url")]
     row = LESSONS.get(key)
     trace = [
         "dual_rag"
@@ -301,11 +298,19 @@ async def lesson(q: Ask):
         if academic
         else "Без учебного источника"
     ]
-    previous = query(
-        "SELECT answer=correct FROM attempts WHERE profile=? AND topic=? AND answer IS NOT NULL ORDER BY rowid DESC LIMIT 1",
-        (q.profile, key),
+    previous = (
+        query(
+            "SELECT answer=correct FROM attempts WHERE profile=? AND topic=? AND answer IS NOT NULL ORDER BY rowid DESC LIMIT 1",
+            (q.profile, key),
+        )
+        if learner is None
+        else ([] if previous_result is None else [(previous_result,)])
     )
-    style = PROFILES[q.profile][4]
+    style = (
+        PROFILES[q.profile][4]
+        if not learner or learner.startswith("demo-")
+        else "Объясни по шагам и приведи один понятный пример."
+    )
     if previous:
         style += (
             " Дай задачу сложнее."
@@ -313,6 +318,8 @@ async def lesson(q: Ask):
             else " Объясни проще, по одному действию."
         )
     context = dict(
+        previous_exchange=parent,
+        subject=subject,
         style=style,
         interest=q.hobby,
         academic=academic,
@@ -344,9 +351,11 @@ async def lesson(q: Ask):
     quiz = None
     if row:
         uid = uuid4().hex
-        query(
-            "INSERT INTO attempts VALUES(?,?,?,?,NULL)", (uid, q.profile, key, row[5])
-        )
+        if learner is None:
+            query(
+                "INSERT INTO attempts VALUES(?,?,?,?,NULL)",
+                (uid, q.profile, key, row[5]),
+            )
         quiz = dict(id=uid, question=row[3], options=row[4])
     return dict(
         answer=answer
@@ -369,7 +378,7 @@ async def lesson(q: Ask):
     )
 
 
-@app.post("/answer/{uid}/{option}")
+@router.post("/answer/{uid}/{option}")
 def submit(uid: str, option: int):
     if option not in range(3):
         raise HTTPException(422)
@@ -383,7 +392,7 @@ def submit(uid: str, option: int):
     return dict(ok=correct == option, correct=correct, hint=LESSONS[key][2])
 
 
-@app.get("/results")
+@router.get("/results")
 def results():
     return [
         [PROFILES[p][0], LESSONS[t][1], n, total]

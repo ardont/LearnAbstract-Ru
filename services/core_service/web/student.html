@@ -1,0 +1,36 @@
+<link rel="stylesheet" href="/ui/lab.css"><link rel="stylesheet" href="/ui/study.css">
+<main class="study" aria-label="Кабинет Ученика">
+<aside class="side">
+<div class="spread"><h2 id="greet">Мои уроки</h2><button class="icon" title="Выбрать профиль" id="switch"><i data-icon="users"></i></button></div>
+<small id="role"></small>
+<div class="pair"><label>Класс<select id="grade"></select></label><label>Предмет<select id="subject"></select></label></div>
+<label>Увлечение<select id="interest"></select></label>
+<button id="new" class="primary wide"><i data-icon="plus"></i> Новый урок</button>
+<details id="more" open><summary>Быстрые вопросы</summary>
+<div id="questions"><button>Квадратные уравнения</button><button>Теорема Пифагора</button><button>Закон Ома</button></div></details>
+<details open><summary>Недавние уроки</summary><div id="recent"></div>
+<div id="sampleList"></div></details>
+<div class="side-links"><button id="personal"><i data-icon="user-round"></i> Мой прогресс</button><a href="/library"><i data-icon="library-big"></i> Мои учебники</a>
+<a href="/class-demo" id="report"><i data-icon="chart-column"></i> Результаты класса</a>
+<button id="btn-clear-chat"><i data-icon="trash-2"></i> Очистить историю</button></div>
+</aside>
+<section class="lesson-column">
+<div class="spread wrap crumb"><div class="row"><button class="ghost" id="expandSide"><i data-icon="sliders-horizontal"></i>Настройки</button><span id="kind"></span><i data-icon="chevron-right"></i><span>Урок</span></div><button id="progress" class="ghost" title="Мой прогресс"></button></div>
+<article class="card lesson" id="lesson"><progress></progress></article>
+</section>
+<section class="card tutor">
+<div class="spread chatHead"><div class="row"><span class="ai"><i data-icon="sparkles"></i></span><div><h3>AI-репетитор</h3><small id="chatLabel">Помощь с уроком</small></div></div><button id="modeBtn" class="icon" title="Настройки ответа"><i data-icon="settings-2"></i></button></div>
+<div id="messages" aria-live="polite"></div>
+<div class="compose"><div id="typing-indicator" hidden><progress></progress><span>Ищу материалы и готовлю ответ…</span></div>
+<div id="quick" class="row wrap"></div>
+<form id="ask"><textarea id="question" rows="2" required maxlength="500" placeholder="Задай свой вопрос…" aria-label="Вопрос репетитору"></textarea>
+<div class="spread"><select id="mode" aria-label="Режим ответа"><option value="online">Облако</option><option value="offline">Офлайн</option><option value="compare">Сравнение · 2 запроса</option></select><button class="primary" id="send" aria-label="Отправить"><i data-icon="arrow-up"></i></button></div></form>
+<small>Не вводи личные данные. Сверяй ответ с книгой.</small>
+</div></section>
+</main>
+<dialog id="picker"><div class="spread"><h2>Новый урок</h2><button class="icon close" aria-label="Закрыть"><i data-icon="x"></i></button></div>
+<p class="muted">Выбери тему или задай свой вопрос. Настройки класса и увлечения сохранятся.</p>
+<div id="allTopics"></div><button id="own" class="primary wide">Задать свой вопрос</button>
+<a class="button wide" href="/library#upload" onclick="document.getElementById('uploadProgressWrap').hidden=false"><i data-icon="upload"></i>Загрузить PDF</a><progress hidden id="uploadProgressWrap"></progress></dialog>
+<dialog id="personalView"><div class="spread"><h2>Мой прогресс</h2><button class="icon close" aria-label="Закрыть"><i data-icon="x"></i></button></div><div id="personalBody"></div></dialog>
+<button id="mobileAsk" class="primary"><i data-icon="message-circle"></i> Спросить</button>

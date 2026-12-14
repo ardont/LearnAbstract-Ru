@@ -1,0 +1,111 @@
+.lab {
+  border-radius: 19px;
+  color: #fff;
+  background: #1a213f;
+  overflow: hidden;
+  padding: 15px 20px 19px;
+  box-shadow: inset 0 1px 0 #ffffff17;
+}
+.lab .spread span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.lab .ico {
+  color: #c8c0ff;
+}
+.lab .icon {
+  min-height: 32px;
+  padding: 3px;
+  color: white;
+}
+.lab button:hover {
+  background: #ffffff13;
+}
+.screen {
+  background-image:
+    linear-gradient(#bacbff0b 1px, transparent 1px), linear-gradient(90deg, #bacbff0b 1px, transparent 1px);
+  background-size: 26px 26px;
+  background-color: #121832;
+  border-radius: 12px;
+  margin: 10px 0 15px;
+}
+.screen svg {
+  display: block;
+  width: 100%;
+  max-height: 300px;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.round,
+.round:hover {
+  border-radius: 50%;
+  background: #7261fa;
+  border: 0;
+  width: 38px;
+  min-height: 38px;
+  flex-shrink: 0;
+  padding: 0;
+}
+.round .ico {
+  fill: white;
+  color: white;
+  width: 16px;
+}
+.controls input {
+  appearance: none;
+  cursor: pointer;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(to right, #a99aff var(--pos), #434868 var(--pos));
+}
+.controls input::-webkit-slider-thumb {
+  appearance: none;
+  background: #fff;
+  border: 3px solid #aa9fff;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+.controls output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  min-width: 145px;
+  text-align: right;
+  font-size: 14px;
+  white-space: nowrap;
+  color: #8ef1db;
+}
+.lab .soft {
+  margin-top: 10px;
+  color: white;
+  background: #ffffff19;
+}
+@media (max-width: 550px) {
+  .lab {
+    padding: 10px 12px;
+  }
+  .controls {
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .controls input {
+    flex: 1;
+  }
+  .controls output {
+    min-width: 0;
+    font-size: 12px;
+  }
+  .screen {
+    margin: 8px 0;
+  }
+  .lab .spread span {
+    font-size: 14px;
+  }
+}

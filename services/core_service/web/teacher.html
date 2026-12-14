@@ -1,0 +1,18 @@
+<link rel="stylesheet" href="/ui/teacher.css">
+<main class="frame dashboard" aria-label="Панель Учителя">
+<div class="spread wrap"><div><div class="row"><h1 id="classTitle">Обзор класса</h1><span class="pill" id="group"></span></div><small id="timer" role="status">Обновляю данные…</small></div>
+<div class="row wrap filters"><select id="scope" aria-label="Группа"><option value="real">Ученики</option><option value="demo">Демопрофили</option></select>
+<select id="grade" aria-label="Класс"><option value="all">Все классы</option></select>
+<button class="icon" id="refresh" title="Обновить данные"><i data-icon="refresh-cw"></i></button><a id="export" href="/api/teacher/export_csv" download="students_progress.csv" class="button primary" title="Экспорт всех пользователей"><i data-icon="download"></i> Все данные CSV</a></div></div>
+<div id="notice" role="status" hidden></div>
+<section class="statistics" id="numbers"></section>
+<div class="charts">
+<article class="card"><div class="spread wrap"><h3>Динамика запросов за неделю</h3><span class="pill" id="week"></span></div>
+<svg id="trend" viewBox="0 0 640 205" role="img" aria-label="Запросы по дням"></svg></article>
+<article class="card"><h3>Топ увлечений учеников</h3><div id="likes"></div></article></div>
+<section class="card"><div class="spread wrap"><div><h2>Тепловая карта успеваемости</h2><small>Доля верных ответов по темам · до восьми самых популярных</small></div><div class="row scale">0% <span></span> 100%</div></div>
+<div id="matrix"></div></section>
+<div class="charts"><article class="card"><h3>Топ-5 тем по частоте запросов</h3><div id="popular"></div></article>
+<article class="card"><h3>Где нужна помощь</h3><div id="weak"></div><hr><h3>Усвоено хорошо</h3><div id="strong"></div></article></div>
+<section class="card"><div class="spread wrap"><h2>Ученики</h2><input id="filter" type="search" placeholder="Поиск по имени или ID" aria-label="Найти ученика"></div><div id="students"></div></section>
+<section class="card"><h3>Последние ответы</h3><div id="answers"></div></section></main>

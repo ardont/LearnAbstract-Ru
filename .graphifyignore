@@ -1,0 +1,8 @@
+.env
+.venv/
+data/
+graphify-out/
+screenshots/
+services/core_service/web/assets/*.min.js
+services/core_service/web/assets/markdown.js
+services/core_service/web/assets/fonts/

@@ -1,4 +1,5 @@
 .env
+.venv/
 *.db
 *.sqlite
 __pycache__/
@@ -14,3 +15,17 @@ data/vector_db/non_existent_subject_xyz/
 graphify-out/
 graph-build.log
 evaluation-local/
+data/elementary-algebra-2e.pdf
+data/elementary-algebra-2e.tmp
+data/elementary-algebra-2e.part
+data/prealgebra-2e.pdf
+data/contemporary-mathematics.pdf
+data/intermediate-algebra-2e.pdf
+data/*.part
+data/*.tmp
+data/private/
+data/textbooks/*.pdf
+data/vector_db/*/
+!data/vector_db/algebra/
+*.db-wal
+*.db-shm

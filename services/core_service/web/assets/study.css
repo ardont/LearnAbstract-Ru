@@ -1,0 +1,686 @@
+.study {
+  display: grid;
+  grid-template-columns: clamp(210px, 17vw, 265px) minmax(0, 1fr) clamp(315px, 26vw, 420px);
+  gap: clamp(16px, 1.7vw, 32px);
+  width: min(95%, 1510px);
+  margin: 24px auto 50px;
+  align-items: start;
+}
+.side,
+.tutor {
+  position: sticky;
+  top: 97px;
+  max-height: calc(100dvh - 118px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.side {
+  padding: 4px 10px 24px 0;
+  scrollbar-color: var(--line) transparent;
+}
+.side h2 {
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+#role {
+  margin-bottom: 20px;
+  cursor: pointer;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  gap: 9px;
+  margin-bottom: 12px;
+}
+.side select {
+  padding: 10px 6px;
+  border-radius: 11px;
+  font-size: 14px;
+}
+#new {
+  margin: 18px 0 6px;
+  min-height: 44px;
+}
+summary {
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+.side details {
+  padding-top: 18px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.side summary {
+  color: var(--sub);
+  font-weight: 550;
+  font-size: 13px;
+  margin: 0 6px 9px;
+}
+.side summary:after {
+  content: '+';
+  float: right;
+}
+.side [open] summary:after {
+  content: '−';
+}
+#questions button,
+#recent button,
+.side-links a,
+.side-links button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 39px;
+  font-size: 14px;
+  font-weight: 470;
+  border: 0;
+}
+.side .ico {
+  width: 17px;
+  margin-right: 8px;
+  vertical-align: -5px;
+  color: var(--sub);
+}
+.side #new .ico {
+  color: white;
+  margin: 0;
+}
+.pageLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--brand);
+  font-weight: 550;
+  font-size: 14px;
+  background: var(--soft);
+  border-radius: 11px;
+  padding: 8px 12px;
+}
+.guide small {
+  margin-top: 12px;
+}
+.quiz .option .markdown {
+  min-width: 0;
+}
+.summary-card {
+  margin-top: 18px;
+  padding: 14px;
+  background: var(--tint);
+  border-radius: 14px;
+}
+.summary-card p {
+  font-size: 14px;
+  margin: 6px 0;
+}
+#progress {
+  padding: 4px;
+  min-height: 32px;
+  color: var(--brand);
+}
+.side button:hover .ico,
+.side-links a:hover,
+.side-links button:hover,
+.side .selected .ico {
+  color: var(--brand);
+}
+.side-links {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  color: var(--sub);
+}
+.side-links button {
+  background: transparent;
+}
+#recent {
+  max-height: 210px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#sampleList small {
+  margin: 12px 0 4px 5px;
+}
+#sampleList button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 8px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 36px;
+  font-weight: 450;
+}
+.lesson-column {
+  min-width: 0;
+}
+.crumb {
+  color: var(--sub);
+  font-size: 14px;
+  min-height: 38px;
+  margin-bottom: 10px;
+}
+.crumb .row {
+  gap: 6px;
+}
+.crumb .ico {
+  width: 15px;
+}
+#expandSide {
+  display: none;
+}
+.lesson {
+  padding: clamp(19px, 2vw, 34px);
+  overflow-wrap: anywhere;
+  animation: arrive 0.3s ease;
+}
+.lesson > * + * {
+  margin-top: 20px;
+}
+.lesson h1 {
+  font-size: clamp(27px, 2.4vw, 39px);
+  margin: 14px 0 12px;
+  line-height: 1.13;
+}
+.lesson h1 + div {
+  margin-top: 0;
+}
+.lesson h3 {
+  line-height: 1.34;
+  font-size: 19px;
+  margin-bottom: 10px;
+}
+.lesson h3 .ico {
+  margin-right: 8px;
+  color: var(--brand);
+  vertical-align: -3px;
+}
+.markdown {
+  line-height: 1.68;
+  font-size: 16px;
+}
+.markdown > * + * {
+  margin-top: 10px;
+}
+.markdown p {
+  white-space: normal;
+}
+.markdown pre,
+.katex-display {
+  overflow: auto;
+  max-width: 100%;
+  padding-block: 5px;
+}
+.markdown pre {
+  background: var(--tint);
+  padding: 14px;
+  border-radius: 12px;
+}
+.markdown code {
+  background: var(--tint);
+  padding: 0.12em 0.3em;
+  font-size: 0.92em;
+  white-space: pre-wrap;
+}
+.markdown blockquote {
+  margin: 14px 0;
+  padding-left: 16px;
+  border-left: 3px solid var(--brand);
+  color: var(--sub);
+}
+.markdown table {
+  display: block;
+  overflow: auto;
+}
+.markdown td,
+.markdown th {
+  padding: 5px;
+  border: 1px solid var(--line);
+}
+.markdown ul,
+.markdown ol {
+  padding-left: 22px;
+}
+.analogy,
+.feedback {
+  padding: 19px;
+  border-radius: 16px;
+}
+.analogy {
+  background: var(--soft);
+}
+.analogy .markdown + .markdown {
+  margin-top: 10px;
+}
+.guide,
+.quiz {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+.guide a,
+.source a {
+  display: inline-flex;
+  font-size: 14px;
+  gap: 6px;
+  margin-bottom: 10px;
+  font-weight: 580;
+}
+.guide .markdown {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--tint);
+  font-size: 18px;
+}
+.guide ol {
+  padding: 0;
+  list-style: none;
+  counter-reset: guide;
+  margin: 20px 0;
+}
+.guide li {
+  position: relative;
+  padding-left: 41px;
+  margin: 15px 0;
+  min-height: 29px;
+  font-size: 16px;
+}
+.guide li:before {
+  counter-increment: guide;
+  content: counter(guide);
+  background: var(--soft);
+  color: var(--brand);
+  font-weight: 600;
+  position: absolute;
+  left: 0;
+  top: -2px;
+  border-radius: 50%;
+  width: 29px;
+  height: 29px;
+  display: grid;
+  place-items: center;
+}
+.sources {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.sources summary {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 550;
+}
+.sources summary > .ico:last-child {
+  margin-left: auto;
+}
+.sources h4 {
+  margin-top: 18px;
+}
+.source {
+  border-left: 3px solid var(--line);
+  padding-left: 12px;
+  margin: 12px 0;
+}
+.source p {
+  font-size: 14px;
+  color: var(--sub);
+  margin: 6px 0;
+}
+.quiz .option {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 12px 14px;
+  gap: 12px;
+  margin-top: 9px;
+  text-align: left;
+  background: transparent;
+}
+.quiz .option:hover {
+  border-color: var(--brand);
+}
+.quiz .option:disabled {
+  opacity: 1;
+}
+.option.valid {
+  background: var(--lime);
+  color: var(--good);
+  border-color: #31bd9a;
+}
+.option.invalid {
+  background: var(--warm);
+  color: var(--amber);
+  border-color: #fbac6d;
+}
+.letter {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--tint);
+  color: var(--sub);
+}
+.option .ico {
+  margin-left: auto;
+}
+.feedback,
+.quiz > .soft {
+  margin-top: 12px;
+}
+.tutor {
+  height: calc(100dvh - 122px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+.chatHead {
+  padding: 18px 17px;
+  border-bottom: 1px solid var(--line);
+}
+.ai {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: var(--soft);
+  color: var(--brand);
+}
+.tutor h3 {
+  font-size: 17px;
+}
+#messages {
+  overflow: auto;
+  flex: 1;
+  padding: 20px 17px;
+  scrollbar-width: thin;
+}
+.ask-bubble {
+  border-radius: 17px 17px 4px 17px;
+  background: var(--solid);
+  color: white;
+  margin: 0 0 20px auto;
+  padding: 12px 15px;
+  width: fit-content;
+  max-width: 90%;
+  font-size: 15px;
+}
+.reply {
+  margin-bottom: 21px;
+  overflow-wrap: anywhere;
+}
+.reply .markdown {
+  font-size: 15px;
+  line-height: 1.55;
+}
+.reply small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--brand);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.reply .ico {
+  width: 16px;
+}
+.reply .ghost {
+  padding: 6px 0;
+  color: var(--brand);
+}
+.compose {
+  padding: 12px 15px 16px;
+}
+#quick {
+  gap: 6px;
+  margin-bottom: 12px;
+}
+#quick button {
+  padding: 6px 9px;
+  font-size: 12px;
+  border-radius: 20px;
+  min-height: 33px;
+  gap: 4px;
+}
+#quick .ico {
+  width: 14px;
+}
+#ask {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--tint);
+}
+#ask:focus-within {
+  border-color: var(--brand);
+}
+#ask textarea,
+#mode {
+  border: none;
+  background: none;
+  outline: none;
+  padding: 3px 1px;
+  resize: none;
+}
+#mode {
+  font-size: 13px;
+  color: var(--sub);
+  width: auto;
+  max-width: 76%;
+}
+#send {
+  min-height: 36px;
+  width: 37px;
+  padding: 4px;
+}
+.compose > small {
+  font-size: 12px;
+  text-align: center;
+  margin-top: 9px;
+}
+#typing-indicator {
+  color: var(--brand);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+progress {
+  width: 100%;
+  accent-color: var(--solid);
+  height: 6px;
+  display: block;
+  margin: 10px 0;
+}
+#allTopics h3 {
+  margin: 18px 0 10px;
+  font-size: 16px;
+}
+#allTopics .row {
+  gap: 6px;
+}
+#picker {
+  width: min(96%, 630px);
+}
+#picker .wide {
+  margin-top: 14px;
+}
+@media (min-width: 1051px) and (max-width: 1250px) {
+  .study {
+    grid-template-columns: 190px minmax(0, 1fr) 304px;
+    gap: 15px;
+  }
+  .pair {
+    grid-template-columns: 60px 1fr;
+  }
+  .side select {
+    font-size: 13px;
+  }
+  .lab {
+    padding: 10px;
+  }
+  .controls {
+    gap: 9px;
+  }
+}
+@media (max-width: 1050px) {
+  .study {
+    grid-template-columns: minmax(0, 1fr) min(36%, 330px);
+    margin-top: 14px;
+    gap: 14px;
+  }
+  .side {
+    grid-column: 1/-1;
+    position: static;
+    max-height: none;
+    padding: 10px 0;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .side .spread {
+    flex: 1;
+  }
+  .side h2 {
+    font-size: 19px;
+  }
+  .pair {
+    margin: 0;
+    grid-template-columns: 70px 155px;
+  }
+  .side > label {
+    width: 140px;
+  }
+  .side details,
+  .side-links,
+  #role {
+    display: none;
+  }
+  #new {
+    width: auto;
+    margin: 0;
+    align-self: end;
+  }
+  .side.expanded details,
+  .side.expanded .side-links {
+    display: block;
+    width: 100%;
+    margin: 0;
+  }
+  #expandSide {
+    display: flex;
+    padding: 5px;
+    color: var(--brand);
+  }
+  .tutor {
+    top: 80px;
+    height: calc(100dvh - 100px);
+  }
+}
+@media (max-width: 780px) {
+  .study {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 94%;
+    margin-top: 6px;
+  }
+  .study > * {
+    width: 100%;
+  }
+  .tutor {
+    position: static;
+    height: auto;
+    max-height: none;
+  }
+  .compose {
+    position: relative;
+  }
+  #messages {
+    max-height: 380px;
+    flex: auto;
+  }
+  .side {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 8px;
+  }
+  .pair {
+    grid-template-columns: 59px 1fr;
+    gap: 6px;
+  }
+  .side > label {
+    width: auto;
+  }
+  #new {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    min-height: 38px;
+    padding: 6px;
+  }
+  .side.expanded details,
+  .side.expanded .side-links {
+    grid-column: 1/-1;
+  }
+  .side select {
+    font-size: 14px;
+  }
+  .lesson {
+    padding: 16px;
+  }
+  .lesson h1 {
+    font-size: 28px;
+  }
+  .lesson .markdown {
+    font-size: 15px;
+  }
+  .crumb {
+    margin-bottom: 2px;
+    font-size: 13px;
+  }
+  .crumb .row > span,
+  .crumb .row > .ico {
+    display: none;
+  }
+  .sources {
+    padding: 12px;
+  }
+  .sources summary {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .side .spread {
+    min-width: 0;
+    gap: 0;
+  }
+  .side h2 {
+    font-size: 18px;
+  }
+  .side .icon {
+    min-width: 27px;
+    padding: 3px;
+  }
+  .guide li {
+    font-size: 15px;
+  }
+  .study {
+    padding-bottom: 54px;
+  }
+  #mobileAsk {
+    display: flex;
+    width: 100%;
+    margin-top: 8px;
+    grid-column: 1/-1;
+  }
+}
+@media (min-width: 781px) {
+  #mobileAsk {
+    display: none;
+  }
+}

@@ -14,6 +14,23 @@ from sqlalchemy.orm import declarative_base
 Base = declarative_base()
 
 
+class WebAccount(Base):
+    __tablename__ = "web_accounts"
+    uid = Column(String(64), primary_key=True)
+    login = Column(String(40), nullable=False, unique=True)
+    password_hash = Column(String(200), nullable=False)
+    session_hash = Column(String(64), unique=True)
+    expires = Column(DateTime)
+
+
+class WebLesson(Base):
+    __tablename__ = "web_lessons"
+    id = Column(Integer, primary_key=True)
+    uid = Column(String(100), index=True, nullable=False)
+    content = Column(Text, nullable=False)
+    quiz_id = Column(String(100), unique=True)
+
+
 def utcnow() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 

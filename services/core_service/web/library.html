@@ -1,0 +1,20 @@
+<link rel="stylesheet" href="/ui/library.css">
+<main class="frame"><div class="spread wrap"><div><h1>Библиотека</h1><p class="muted" id="owner"></p></div><a class="button primary" href="#upload"><i data-icon="plus"></i>Добавить учебник</a></div>
+<div id="shelfTabs" class="row wrap"></div>
+<section class="card bookHero">
+<div class="shelf"><div class="cover"><small>OpenStax</small><strong>Elementary<br>Algebra 2e</strong><svg viewBox="0 0 170 100" fill="none" stroke="#adfddd" stroke-width="1.5"><path d="M5 80 Q50 -40 165 80M5 80 Q50 20 165 80M5 80 Q50 -10 165 80M5 80 Q50 50 165 80M85 5V98M0 80H170"/><circle cx="48" cy="31" r="5" fill="#faf6be"/></svg><small>Rice University</small></div></div>
+<div class="bookInfo"><span class="pill ok"><i data-icon="book-open"></i> Книга для практики</span><h2>Elementary Algebra 2e</h2>
+<p>Два разбора на русском по учебнику OpenStax. В каждом есть пример из книги, интерактивная модель и задача для самопроверки.</p>
+<div id="readings"></div>
+<form id="lookup" hidden><div class="row"><input aria-label="Поиск по тексту учебника" placeholder="Например, дискриминант или fractions" maxlength="160" required><button class="soft" aria-label="Найти"><i data-icon="search"></i></button></div><div id="matches" aria-live="polite"></div></form>
+<a class="purple row" target="_blank" rel="noopener" href="/books/openstax">Открыть учебник на английском <i data-icon="external-link"></i></a>
+<small>Lynn Marecek, MaryAnne Anthony-Smith, Andrea Honeycutt Mathis · © Rice University · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a><br><a href="https://openstax.org/details/books/elementary-algebra-2e" target="_blank" rel="noopener">Access for free at openstax.org.</a></small></div></section>
+<div class="libraryGrid">
+<section><h2>Мои материалы</h2><div id="mine"><progress></progress></div>
+<h3>Общие материалы курса</h3><div id="shared"></div></section>
+<form class="card" id="upload"><h2>Добавить PDF</h2>
+<label>Предмет<select id="discipline" name="subject"></select></label>
+<label id="zone"><i data-icon="cloud-upload"></i><strong id="filename">Выбери или перетащи файл</strong><small>PDF с текстовым слоем до 100 МБ</small><input type="file" id="pdf" accept=".pdf,application/pdf" name="file" required></label>
+<p class="muted">Загружай только разрешённые материалы. При вопросе в облачном режиме найденные фрагменты отправляются модели.</p>
+<progress id="uploadProgressWrap" hidden></progress><button class="primary wide" id="uploadBtn">Загрузить и проиндексировать</button><div id="status" role="status"></div>
+</form></div></main>

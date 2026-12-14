@@ -1,0 +1,320 @@
+body[data-page='home'] {
+  --wash: #e9e5ff;
+  --orbit: #b7aaff;
+  background: var(--bg);
+}
+[data-theme='dark'] body[data-page='home'] {
+  --wash: #2b2851;
+  --orbit: #67618c;
+}
+[data-page='home'] .top-inner,
+.landing {
+  width: min(90%, 1330px);
+  margin: auto;
+}
+[data-page='home'] .top {
+  background: var(--bg);
+  border-bottom-color: transparent;
+}
+[data-page='home'] #profile {
+  padding: 10px 18px;
+  border-radius: 12px;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1.04fr 1fr;
+  gap: 4%;
+  align-items: center;
+  padding: clamp(48px, 6.3vw, 110px) 0 clamp(80px, 9vw, 140px);
+}
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--brand);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.copy h1 {
+  font-size: clamp(44px, 4.58vw, 72px);
+  line-height: 1.065;
+  letter-spacing: -0.058em;
+  margin: 24px 0;
+  font-weight: 650;
+  text-wrap: pretty;
+}
+.copy em {
+  font-style: normal;
+  color: var(--brand);
+}
+.landing p {
+  color: var(--sub);
+  font-size: 17px;
+  line-height: 1.6;
+  max-width: 560px;
+}
+.copy .row {
+  margin-top: 32px;
+}
+.landing .button {
+  padding: 15px 22px;
+  font-size: 16px;
+  border-radius: 14px;
+}
+.landing .ghost {
+  padding-inline: 13px;
+}
+.stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+.orbit {
+  position: absolute;
+  width: 110%;
+  z-index: -1;
+  pointer-events: none;
+}
+.lesson-window {
+  width: 93%;
+  padding: clamp(16px, 2vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 26px;
+  background: var(--paper);
+  box-shadow:
+    0 27px 60px #241c6320,
+    0 6px 12px #29157906;
+}
+.lesson-window .spread {
+  font-size: 13px;
+  gap: 4px;
+}
+.lesson-window .row {
+  gap: 7px;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  background: #1cb592;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #37bfa11a;
+}
+.lesson-window h2 {
+  margin: 20px 0 7px;
+  font-size: clamp(21px, 1.9vw, 28px);
+}
+.lesson-window p {
+  font-size: 15px;
+  line-height: 1.45;
+}
+.lesson-window .lab {
+  margin: 17px 0 18px;
+}
+.lesson-window > a,
+.features a {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--brand);
+}
+#how {
+  padding: 52px 0 78px;
+  border-top: 1px solid var(--line);
+}
+#how h2,
+.teachers h2 {
+  font-size: clamp(32px, 3vw, 48px);
+  letter-spacing: -0.045em;
+  margin: 12px 0 35px;
+}
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+}
+.features h3 {
+  margin: 24px 0 9px;
+  font-size: 23px;
+}
+.features p {
+  font-size: 16px;
+  margin-bottom: 16px;
+  max-width: 94%;
+}
+.art {
+  height: 210px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.a1 {
+  background: #e8e4ff;
+}
+.a2 {
+  background: #d9f3ea;
+}
+.a3 {
+  background: #ffe9d4;
+}
+.interest-cloud {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  transform: rotate(-12deg);
+  gap: 10px;
+}
+.interest-cloud svg {
+  width: 65px;
+  height: 65px;
+  border-radius: 18px;
+  background: white;
+  padding: 15px;
+  color: #6252e3;
+  box-shadow: 0 8px 8px #3a348517;
+}
+.interest-cloud svg:nth-child(2) {
+  background: #6960ef;
+  color: white;
+}
+.interest-cloud svg:nth-child(3) {
+  color: #118364;
+}
+.paperbook {
+  background: #154f4c;
+  color: white;
+  border-left: 7px solid #34716c;
+  border-radius: 3px 12px 10px 4px;
+  box-shadow:
+    0 5px white,
+    0 11px #1a6962,
+    0 18px 26px #154f4c46;
+  transform: rotate(10deg);
+  padding: 16px 21px 12px 13px;
+  line-height: 1.1;
+  font-size: 19px;
+  font-weight: 600;
+}
+.paperbook small {
+  color: #8fe5c8;
+  font-size: 10px;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+.paperbook span {
+  display: block;
+  color: #a6f1dc;
+  font: italic 17px Georgia;
+  margin-top: 22px;
+}
+.testart {
+  display: grid;
+  gap: 13px;
+  transform: rotate(-7deg);
+  background: white;
+  box-shadow: 0 10px 28px #81450b22;
+  border-radius: 14px;
+  color: #152239;
+  font-size: 21px;
+  padding: 22px 26px;
+}
+.testart strong {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 141px;
+  padding: 6px 12px;
+  border: 1px solid #43bf9e;
+  border-radius: 8px;
+  background: #e2fff4;
+  color: #08795f;
+}
+.teachers {
+  background: var(--paper);
+  padding: 4%;
+  border: 1px solid var(--line);
+  border-radius: 28px;
+  gap: 28px;
+}
+.teachers h2 {
+  margin-bottom: 14px;
+  max-width: 560px;
+}
+.landing footer {
+  padding: 50px 0;
+}
+@media (max-width: 980px) {
+  .hero {
+    grid-template-columns: 1fr;
+    padding-top: 35px;
+    gap: 48px;
+  }
+  .copy {
+    max-width: 720px;
+  }
+  .copy h1 {
+    font-size: clamp(38px, 7vw, 61px);
+  }
+  .lesson-window {
+    max-width: 610px;
+  }
+  .orbit {
+    max-width: 680px;
+  }
+  .stage {
+    padding: 20px 0;
+  }
+  .features {
+    grid-template-columns: 1fr 1fr;
+  }
+  .landing .button {
+    font-size: 15px;
+    padding: 14px;
+  }
+}
+@media (max-width: 630px) {
+  .features {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+  .lesson-window {
+    width: 100%;
+    border-radius: 20px;
+  }
+  .lesson-window .spread small {
+    font-size: 11px;
+  }
+  .hero {
+    gap: 22px;
+    padding-bottom: 38px;
+  }
+  .copy h1 {
+    margin: 16px 0;
+  }
+  .copy .row {
+    margin-top: 20px;
+    gap: 4px;
+  }
+  .landing p {
+    font-size: 16px;
+  }
+  .landing .button {
+    font-size: 14px;
+    padding: 13px 10px;
+  }
+  .lesson-window p {
+    font-size: 14px;
+  }
+  .landing .ghost {
+    padding-inline: 5px;
+  }
+  .teachers {
+    padding: 24px;
+  }
+  #how {
+    padding: 35px 0 48px;
+  }
+  [data-page='home'] #profile {
+    padding: 7px;
+    border: 0;
+  }
+}

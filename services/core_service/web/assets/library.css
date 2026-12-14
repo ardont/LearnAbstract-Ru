@@ -1,0 +1,249 @@
+.frame > div > div > p {
+  margin-top: 7px;
+}
+.bookHero {
+  margin: 27px 0 34px;
+  display: grid;
+  grid-template-columns: 34% 1fr;
+  padding: 0;
+  overflow: hidden;
+}
+.shelf {
+  display: grid;
+  place-items: center;
+  min-height: 316px;
+  background: radial-gradient(ellipse at 40% 40%, #edeaff, #d7d2fa);
+}
+.cover {
+  position: relative;
+  transform: rotate(-8deg);
+  width: 194px;
+  height: 267px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #fff;
+  padding: 19px 14px 16px 21px;
+  background: linear-gradient(100deg, #123f45, #116462);
+  border-radius: 4px 11px 9px 3px;
+  border-left: 7px solid #34706e;
+  box-shadow:
+    0 6px #f7f5eb,
+    0 8px #bbb9ac,
+    0 10px #faf9ef,
+    0 14px #123e44,
+    0 25px 35px #1811423d;
+}
+.cover strong {
+  font-size: 26px;
+  letter-spacing: -0.05em;
+  line-height: 1.04;
+}
+.cover small {
+  color: #cdf1dc;
+}
+.cover small:first-child {
+  font-weight: 650;
+  font-size: 17px;
+}
+.bookInfo {
+  padding: 32px 5%;
+}
+.bookInfo h2 {
+  margin: 14px 0 10px;
+  font-size: 32px;
+}
+.bookInfo p {
+  color: var(--sub);
+  max-width: 620px;
+}
+#shelfTabs {
+  margin-top: 24px;
+  gap: 7px;
+}
+#shelfTabs button {
+  padding: 9px 13px;
+  font-size: 13px;
+}
+.bookHero[data-owner='ira'] .shelf {
+  background: #ffead9;
+}
+.bookHero[data-owner='ira'] .cover {
+  background: #9e4931;
+  border-color: #782710;
+}
+.bookHero[data-owner='max'] .shelf {
+  background: #dcecff;
+}
+.bookHero[data-owner='max'] .cover {
+  background: #224483;
+  border-color: #143672;
+}
+.bookHero[data-owner='aya'] .shelf {
+  background: #d8f4eb;
+}
+.bookHero[data-owner='aya'] .cover {
+  background: #473783;
+  border-color: #6853ac;
+}
+.cover strong {
+  overflow-wrap: anywhere;
+  font-size: 23px;
+}
+#lookup {
+  margin: 16px 0;
+}
+#matches {
+  font-size: 14px;
+  max-height: 270px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#matches a {
+  display: block;
+  margin: 13px 0 5px;
+}
+#matches p {
+  font-size: 14px;
+}
+#readings {
+  margin: 19px 0 16px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+.chapter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  font-size: 14px;
+}
+.chapter:hover {
+  background: var(--soft);
+}
+.chapter .ico {
+  color: var(--brand);
+}
+.chapter .ico:last-child {
+  margin-left: auto;
+}
+.bookInfo a.row {
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  gap: 6px;
+}
+.bookInfo small a {
+  text-decoration: underline;
+}
+.libraryGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+  gap: 30px;
+  align-items: start;
+}
+.libraryGrid h2 {
+  font-size: 24px;
+}
+.libraryGrid section > h3 {
+  margin: 28px 0 0;
+}
+#mine,
+#shared,
+#upload {
+  display: grid;
+  gap: 16px;
+}
+#mine,
+#shared {
+  margin-top: 17px;
+}
+.file {
+  overflow-wrap: anywhere;
+}
+.file h3 .ico {
+  margin-right: 10px;
+  color: var(--brand);
+}
+.file small {
+  margin-top: 6px;
+}
+.file .row {
+  margin-top: 17px;
+  gap: 6px;
+}
+.file button {
+  font-size: 13px;
+  padding: 7px;
+}
+.file strong {
+  font-size: 17px;
+}
+#zone {
+  position: relative;
+  text-align: center;
+  padding: 24px 12px;
+  border: 1.5px dashed var(--brand);
+  background: var(--soft);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+#zone .ico {
+  width: 34px;
+  height: 34px;
+  color: var(--brand);
+}
+#zone strong {
+  display: block;
+  color: var(--ink);
+  margin: 7px 0;
+}
+#zone input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+#zone:focus-within {
+  outline: 2px solid var(--brand);
+}
+#upload p,
+#status {
+  font-size: 13px;
+}
+#status:empty {
+  display: none;
+}
+@media (max-width: 980px) {
+  #readings {
+    grid-template-columns: 1fr;
+  }
+  .bookHero {
+    grid-template-columns: 36% 1fr;
+  }
+}
+@media (max-width: 760px) {
+  .bookHero,
+  .libraryGrid {
+    grid-template-columns: 1fr;
+  }
+  .bookInfo h2 {
+    font-size: 26px;
+  }
+  .shelf {
+    min-height: 240px;
+    height: 240px;
+  }
+  .cover {
+    transform: rotate(-8deg) scale(0.71);
+    margin-top: -17px;
+  }
+  .libraryGrid {
+    gap: 20px;
+  }
+}

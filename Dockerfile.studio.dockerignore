@@ -1,7 +1,9 @@
 **
 !services/
 !services/**/*.py
-!services/studio.html
+!services/core_service/web/**
+!scripts/ingest_textbook.py
+!requirements.txt
 !shared/
 !shared/**/*.py
 !data/studio.json

@@ -1,0 +1,267 @@
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+.dashboard h1 {
+  font-size: 36px;
+}
+.dashboard h2 {
+  font-size: 21px;
+}
+.dashboard h3 {
+  font-size: 18px;
+}
+.dashboard h2 + small,
+#timer {
+  margin-top: 7px;
+}
+.dashboard select {
+  width: auto;
+  font-size: 14px;
+}
+.filters {
+  gap: 7px;
+}
+#notice {
+  background: var(--soft);
+  border-radius: 14px;
+  color: var(--brand);
+  padding: 12px 18px;
+  font-size: 14px;
+}
+.statistics,
+.charts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  min-width: 0;
+}
+.statistics .card {
+  padding: 21px 17px;
+}
+.statistics .sign {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 15px;
+  flex-shrink: 0;
+}
+.sign svg {
+  width: 24px;
+  height: 24px;
+}
+.statistics strong {
+  font-size: 30px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.26;
+}
+.charts {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+#trend {
+  width: 100%;
+  margin-top: 18px;
+  display: block;
+  fill: var(--sub);
+  font:
+    14px Onest,
+    sans-serif;
+}
+#likes,
+#popular {
+  margin-top: 26px;
+  display: grid;
+  gap: 18px;
+}
+.barRow {
+  display: grid;
+  grid-template-columns: 34% 1fr 30px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.barRow > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar {
+  height: 11px;
+  background: var(--tint);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  border-radius: 14px;
+}
+.scale {
+  font-size: 12px;
+  color: var(--sub);
+  gap: 6px;
+}
+.scale span {
+  width: 100px;
+  height: 10px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #ffbea0, #f6dfc7, #e1daff, #91aefb, #63dcbe);
+}
+#students,
+#answers,
+#matrix {
+  max-width: 100%;
+  overflow: auto;
+  max-height: 450px;
+  margin-top: 18px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th,
+td {
+  text-align: left;
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  min-width: 90px;
+  max-width: 240px;
+}
+th {
+  font-weight: 550;
+  font-size: 13px;
+  color: var(--sub);
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 1;
+}
+td:first-child {
+  font-weight: 600;
+  min-width: 108px;
+}
+#matrix th,
+#matrix td {
+  text-align: center;
+  border: 0;
+  padding: 5px;
+}
+#matrix td:first-child,
+#matrix th:first-child {
+  text-align: left;
+}
+.level {
+  display: block;
+  background: var(--tint);
+  color: var(--sub);
+  padding: 13px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+[data-zone] {
+  color: #252846;
+}
+.level[data-zone='0'] {
+  background: #ffbea0;
+}
+.level[data-zone='1'] {
+  background: #f6dfc7;
+}
+.level[data-zone='2'] {
+  background: #e1daff;
+}
+.level[data-zone='3'] {
+  background: #91aefb;
+}
+.level[data-zone='4'] {
+  background: #81e7cd;
+}
+.summaryRow {
+  margin-top: 11px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.summaryRow strong {
+  white-space: nowrap;
+}
+.empty {
+  font-size: 14px;
+  margin: 12px 0;
+}
+#filter {
+  width: min(255px, 100%);
+}
+.dots {
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.dots span {
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+  background: #ff9761;
+}
+.dots .pass {
+  background: #24b793;
+}
+@media (max-width: 980px) {
+  .statistics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .charts {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 620px) {
+  .dashboard {
+    gap: 12px;
+  }
+  .statistics {
+    gap: 9px;
+  }
+  .statistics .card {
+    padding: 14px 10px;
+    gap: 7px;
+  }
+  .statistics .sign {
+    width: 28px;
+    height: 30px;
+    border-radius: 10px;
+  }
+  .sign svg {
+    width: 17px;
+  }
+  .statistics strong {
+    font-size: 23px;
+  }
+  .statistics small {
+    font-size: 12px;
+  }
+  .dashboard h1 {
+    font-size: 28px;
+  }
+  .dashboard select {
+    padding-inline: 7px;
+  }
+  .dashboard .row {
+    flex-wrap: wrap;
+  }
+  #trend {
+    font-size: 18px;
+  }
+  #matrix td:first-child,
+  #students td:first-child,
+  #answers td:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--paper);
+  }
+  .barRow {
+    grid-template-columns: 43% 1fr 28px;
+  }
+}
