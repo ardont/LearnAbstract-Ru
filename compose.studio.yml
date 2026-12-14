@@ -1,0 +1,17 @@
+services:
+  studio:
+    build:
+      context: .
+      dockerfile: Dockerfile.studio
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://hub.89.125.169.180.sslip.io:9443/hydrogen/v1}
+      LLM_MODEL: ${LLM_MODEL:-antigravity/gemini-4-hydrogen-sonar}
+      LLM_TIMEOUT: ${LLM_TIMEOUT:-95}
+      DEMO_MODE: ${DEMO_MODE:-false}
+    volumes:
+      - studio-data:/state
+volumes:
+  studio-data:

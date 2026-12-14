@@ -30,9 +30,10 @@ async def get_dlq_producer() -> Optional[AIOKafkaProducer]:
     return _producer
 
 
-async def send_to_dlq(original_event: Dict[str, Any], exc: Exception, service_name: str = "ml_service") -> None:
+async def send_to_dlq(original_event: Dict[str, Any], exc: Exception, service_name: str = "ml_service") -> bool:
     """
     Отправляет необрабатываемое или сбойное событие в Dead Letter Queue (education.events.dlq).
+    Возвращает True только после подтвержденной записи в Kafka.
     """
     error_str = str(exc)
     stack = traceback.format_exc()
@@ -46,6 +47,8 @@ async def send_to_dlq(original_event: Dict[str, Any], exc: Exception, service_na
 
     envelope = EventEnvelope(
         event_type="education.events.dlq",
+        correlation_id=original_event.get("correlation_id") or original_event.get("event_id"),
+        causation_id=original_event.get("event_id"),
         producer=service_name,
         payload=dlq_payload.model_dump()
     )
@@ -57,7 +60,9 @@ async def send_to_dlq(original_event: Dict[str, Any], exc: Exception, service_na
         try:
             await producer.send_and_wait(DLQ_TOPIC, envelope.model_dump())
             logger.info("Событие успешно опубликовано в топик DLQ.")
+            return True
         except Exception as send_err:
             logger.critical(f"Не удалось записать событие в Kafka DLQ: {send_err}")
     else:
-        logger.warning("DLQ топик сохранен в локальный лог аварийных событий.")
+        logger.warning("DLQ Producer недоступен, событие не записано в Kafka DLQ.")
+    return False

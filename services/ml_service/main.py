@@ -102,7 +102,10 @@ async def kafka_worker():
                             "topic": topic,
                             "source": result["source"],
                             "latency_ms": result["latency_ms"],
-                            "quiz": result.get("quiz")
+                            "quiz": result.get("quiz"),
+                            "structural_bridge": result.get("structural_bridge"),
+                            "rag_sources": result.get("rag_sources", []),
+                            "answer_used_rag": result.get("answer_used_rag", False)
                         }
                     )
 
@@ -114,9 +117,9 @@ async def kafka_worker():
 
                 except Exception as proc_err:
                     logger.error(f"Ошибка при обработке запроса: {proc_err}")
-                    # Отправляем в DLQ с контекстом и затем коммитим offset
-                    await send_to_dlq(event, proc_err, service_name="ml_service")
-                    await kafka_consumer.commit()
+                    # Коммитим исходный offset только после подтвержденной записи в DLQ
+                    if await send_to_dlq(event, proc_err, service_name="ml_service"):
+                        await kafka_consumer.commit()
 
     except Exception as e:
         logger.warning(f"Kafka брокер недоступен для ML Service: {e}. Работа в автономном HTTP режиме.")

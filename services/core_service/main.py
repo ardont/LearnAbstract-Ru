@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import shutil
@@ -84,6 +85,33 @@ def detect_subject(topic: str) -> str:
     if any(k in lower for k in ["фотосинтез", "клетк", "биолог", "организм"]):
         return "biology"
     return "algebra"
+
+
+SUBJECT_PATTERN = re.compile(r"^[a-z0-9_-]+$")
+
+
+def _validate_subject(subject: str) -> str:
+    if ".." in subject or not SUBJECT_PATTERN.fullmatch(subject):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Недопустимое имя предмета: используйте только [a-z0-9_-]"
+        )
+    return subject
+
+
+def _validate_upload_filename(filename: Optional[str]) -> str:
+    if not filename or ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Недопустимое имя файла"
+        )
+    safe_filename = Path(filename).name
+    if safe_filename != filename or Path(filename).is_absolute():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Недопустимое имя файла"
+        )
+    return safe_filename
 
 
 async def core_kafka_worker():
@@ -547,7 +575,7 @@ async def student_ask(req: StudentAskRequest):
     start_t = asyncio.get_event_loop().time()
     data = None
     try:
-        async with httpx.AsyncClient(timeout=35.0) as client:
+        async with httpx.AsyncClient(timeout=float(os.getenv("LLM_TIMEOUT", "30")) + 5) as client:
             resp = await client.post(
                 f"{ML_SERVICE_URL}/api/generate",
                 json={
@@ -605,12 +633,14 @@ async def student_ask(req: StudentAskRequest):
         "status": "ok",
         "answer": exp_text,
         "explanation": exp_text,
-        "rag_used": bool(rag_hits > 0 or len(rag_chunks) > 0),
+        "rag_used": data.get("answer_used_rag", False),
         "source": data.get("source", "fallback"),
         "latency_ms": latency_ms,
         "rag_hits": rag_hits,
         "rag_chunks": rag_chunks,
+        "rag_sources": data.get("rag_sources", []),
         "rag_subject": data.get("rag_subject", subject),
+        "structural_bridge": data.get("structural_bridge"),
         "quiz": {
             "quiz_id": quiz_id,
             "question": quiz.get("question") if quiz else None,
@@ -635,7 +665,9 @@ class TextbookActionRequest(BaseModel):
 
 @app.post("/api/student/upload_textbook", tags=["Student Portal"])
 async def upload_textbook(file: UploadFile = File(...), subject: str = Form("algebra")):
-    if not file.filename.lower().endswith(".pdf"):
+    _validate_subject(subject)
+    safe_filename = _validate_upload_filename(file.filename)
+    if not safe_filename.lower().endswith(".pdf"):
         return {"status": "error", "message": "Поддерживаются только файлы формата PDF"}
 
     contents = await file.read()
@@ -651,7 +683,7 @@ async def upload_textbook(file: UploadFile = File(...), subject: str = Form("alg
 
     save_dir = Path("./data/textbooks")
     save_dir.mkdir(parents=True, exist_ok=True)
-    file_path = save_dir / file.filename
+    file_path = save_dir / safe_filename
 
     with open(file_path, "wb") as buffer:
         buffer.write(contents)
@@ -663,16 +695,16 @@ async def upload_textbook(file: UploadFile = File(...), subject: str = Form("alg
 
         return {
             "status": "ok",
-            "message": f"Учебник «{file.filename}» успешно загружен и проиндексирован!",
+            "message": f"Учебник «{safe_filename}» успешно загружен и проиндексирован!",
             "chunks_count": chunks_count,
             "subject": subject,
-            "filename": file.filename,
+            "filename": safe_filename,
             "file_size_kb": round(file_size_kb, 1),
             "warning": warning
         }
     except Exception as e:
         record_app_error("textbook_upload", str(e))
-        logger.error(f"Ошибка индексации учебника {file.filename}: {e}")
+        logger.error(f"Ошибка индексации учебника {safe_filename}: {e}")
         return {
             "status": "error",
             "message": f"Ошибка индексации: {str(e)}"
@@ -681,6 +713,7 @@ async def upload_textbook(file: UploadFile = File(...), subject: str = Form("alg
 
 @app.post("/api/student/textbook/reindex", tags=["Student Portal"])
 async def reindex_textbook(req: TextbookActionRequest):
+    _validate_subject(req.subject)
     save_dir = Path("./data/textbooks")
     pdf_files = list(save_dir.glob("*.pdf"))
     target_file = None
@@ -688,8 +721,6 @@ async def reindex_textbook(req: TextbookActionRequest):
         if req.subject in f.name.lower():
             target_file = f
             break
-    if not target_file and pdf_files:
-        target_file = pdf_files[0]
 
     if not target_file:
         return {"status": "error", "message": f"Файл PDF для предмета «{req.subject}» не найден в ./data/textbooks"}
@@ -709,6 +740,7 @@ async def reindex_textbook(req: TextbookActionRequest):
 
 @app.post("/api/student/textbook/delete", tags=["Student Portal"])
 async def delete_textbook(req: TextbookActionRequest):
+    _validate_subject(req.subject)
     vector_path = Path("./data/vector_db") / req.subject
     removed = False
     if vector_path.exists():

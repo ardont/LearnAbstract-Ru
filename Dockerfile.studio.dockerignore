@@ -1,0 +1,9 @@
+**
+!services/
+!services/**/*.py
+!services/studio.html
+!shared/
+!shared/**/*.py
+!data/studio.json
+!data/vector_db/algebra/index.json
+**/__pycache__/
